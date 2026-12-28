@@ -7,6 +7,8 @@ type PosterProps = {
   pos: string;
   def: string;
   quote: string;
+  accent: string;
+  accentRgb: string;
   eatenCount: number;
   remainingCells: number;
   breakRemaining: number;
@@ -38,7 +40,7 @@ type TrailSegment = {
   y: number;
 };
 
-export function Poster({ word, pos, def, quote, eatenCount, remainingCells, breakRemaining, mode, isRunning, completed, activeIndex }: PosterProps) {
+export function Poster({ word, pos, def, quote, accent, accentRgb, eatenCount, remainingCells, breakRemaining, mode, isRunning, completed, activeIndex }: PosterProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [highlightedLetter, setHighlightedLetter] = useState(0);
   const blockRef = useRef<SnakeBlock[]>(
@@ -77,11 +79,11 @@ export function Poster({ word, pos, def, quote, eatenCount, remainingCells, brea
       const ch = maskCanvas.height / ROWS;
       const left = x * cw;
       const top = y * ch;
-      maskCtx.fillStyle = "#00e676";
+      maskCtx.fillStyle = accent;
       maskCtx.fillRect(left + 1, top + 1, cw - 2, ch - 2);
-      maskCtx.fillStyle = "rgba(84, 255, 159, 0.72)";
+      maskCtx.fillStyle = `rgba(${accentRgb}, 0.72)`;
       maskCtx.fillRect(left + cw * 0.18, top + ch * 0.18, cw * 0.64, ch * 0.64);
-      maskCtx.strokeStyle = "rgba(0, 100, 52, 0.9)";
+      maskCtx.strokeStyle = `rgba(${accentRgb}, 0.9)`;
       maskCtx.lineWidth = Math.max(1, Math.min(cw, ch) * 0.12);
       maskCtx.strokeRect(left + 1.5, top + 1.5, cw - 3, ch - 3);
     };
@@ -197,9 +199,8 @@ export function Poster({ word, pos, def, quote, eatenCount, remainingCells, brea
           const positionFade = (i + 1) / trailRef.current.length;
           const alpha = Math.pow(positionFade, 1.35);
           if (alpha <= 0.02) continue;
-          const [r, g, b] = [0, 230, 118];
-          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${(alpha * 0.92).toFixed(3)})`;
-          ctx.shadowColor = `rgba(${r}, ${g}, ${b}, ${(alpha * 0.95).toFixed(3)})`;
+          ctx.fillStyle = `rgba(${accentRgb}, ${(alpha * 0.92).toFixed(3)})`;
+          ctx.shadowColor = `rgba(${accentRgb}, ${(alpha * 0.95).toFixed(3)})`;
           ctx.shadowBlur = i >= trailRef.current.length - 5
             ? Math.max(10, cw * 2.1)
             : Math.max(4, cw * 0.9);
@@ -245,7 +246,7 @@ export function Poster({ word, pos, def, quote, eatenCount, remainingCells, brea
       resizeObserver.disconnect();
       cancelAnimationFrame(frameRef.current);
     };
-  }, [activeIndex, eatenCount]);
+  }, [accent, accentRgb, activeIndex, eatenCount]);
 
   return (
     <main className={`hero-stage ${completed ? "finished" : ""}`}>

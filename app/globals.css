@@ -129,7 +129,7 @@ body {
 .theme-countdown { font-family:var(--font-mono); font-size:clamp(1.8rem,3vw,2.8rem); font-weight:700; letter-spacing:.08em; color:#d4d7da; text-transform:uppercase; }
 .theme-countdown.running { color:var(--phase-accent); text-shadow:0 0 12px rgba(var(--phase-accent-rgb),.48); }
 .pomodoro-watch { display:flex; flex-direction:column; align-items:center; }
-.pomodoro-face { position:relative; width:132px; height:132px; display:grid; place-items:center;
+.pomodoro-face { position:relative; width:168px; height:168px; display:grid; place-items:center;
   border-radius:50%; background:rgba(4,5,6,.82); box-shadow:0 16px 42px rgba(0,0,0,.42); }
 .pomodoro-ring { position:absolute; inset:0; width:100%; height:100%; transform:rotate(-90deg); }
 .pomodoro-track, .pomodoro-progress { fill:none; }

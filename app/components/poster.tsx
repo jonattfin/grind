@@ -182,15 +182,48 @@ export function Poster({ template, word, pos, def, eatenCount, completed, active
         ctx.save();
         for (let i = 0; i < trailRef.current.length; i++) {
           const segment = trailRef.current[i];
+          if (i === trailRef.current.length - 1) continue;
           const positionFade = (i + 1) / trailRef.current.length;
           const alpha = Math.pow(positionFade, 1.35);
           if (alpha <= 0.02) continue;
           const [r, g, b] = [255, 196, 0];
           ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${(alpha * 0.92).toFixed(3)})`;
           ctx.shadowColor = `rgba(${r}, ${g}, ${b}, ${(alpha * 0.95).toFixed(3)})`;
-          ctx.shadowBlur = i >= trailRef.current.length - 4 ? Math.max(10, cw * 2.1) : Math.max(4, cw * 0.9);
+          ctx.shadowBlur = i >= trailRef.current.length - 5
+            ? Math.max(10, cw * 2.1)
+            : Math.max(4, cw * 0.9);
           ctx.fillRect(segment.x * cw - 0.25, segment.y * ch - 0.25, cw + 0.5, ch + 0.5);
         }
+
+        const head = trailRef.current[trailRef.current.length - 1];
+        const previous = trailRef.current[trailRef.current.length - 2];
+        const centerX = (head.x + 0.5) * cw;
+        const centerY = (head.y + 0.5) * ch;
+        const radius = Math.min(cw, ch) * 0.48;
+        const dx = previous ? head.x - previous.x : 1;
+        const dy = previous ? head.y - previous.y : 0;
+        const directionAngle = dx > 0
+          ? 0
+          : dx < 0
+            ? Math.PI
+            : dy > 0
+              ? Math.PI / 2
+              : -Math.PI / 2;
+
+        ctx.fillStyle = "#e2231a";
+        ctx.shadowColor = "rgba(226, 35, 26, 0.95)";
+        ctx.shadowBlur = Math.max(14, cw * 2.8);
+        ctx.beginPath();
+        ctx.moveTo(centerX, centerY);
+        ctx.arc(
+          centerX,
+          centerY,
+          radius,
+          directionAngle - Math.PI / 2,
+          directionAngle + Math.PI / 2,
+        );
+        ctx.closePath();
+        ctx.fill();
         ctx.restore();
       }
       frameRef.current = requestAnimationFrame(render);

@@ -43,11 +43,22 @@ export default function Home() {
 
   useEffect(() => {
     if (!isRunning) return;
-    const interval = window.setInterval(() => {
+    let frameId = 0;
+    let previousTime = performance.now();
+    let eatAccumulator = 0;
+
+    const tick = (now: number) => {
+      const elapsed = Math.min(0.25, (now - previousTime) / 1000);
+      previousTime = now;
+      eatAccumulator += elapsed * speed;
+
+      const eaten = Math.floor(eatAccumulator);
+      eatAccumulator -= eaten;
+
+      if (eaten > 0) {
       setRemaining((current) => {
         const next = [...current];
-        const eaten = 60 * speed;
-        next[activeIndex] = Math.max(0, next[activeIndex] - eaten);
+          next[activeIndex] = Math.max(0, next[activeIndex] - eaten);
         if (next[activeIndex] === 0) {
           setCompleted((done) => done.map((value, index) => index === activeIndex ? true : value));
           setIsRunning(false);
@@ -57,8 +68,13 @@ export default function Home() {
         }
         return next;
       });
-    }, 1000);
-    return () => window.clearInterval(interval);
+      }
+
+      frameId = window.requestAnimationFrame(tick);
+    };
+
+    frameId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(frameId);
   }, [isRunning, speed, activeIndex, autoAdvance]);
 
   const selectBlock = (index: number) => {
@@ -146,6 +162,7 @@ export default function Home() {
           def={def}
           eatenCount={3000 - remaining[activeIndex]}
           completed={completed[activeIndex]}
+          activeIndex={activeIndex}
         />
         <ActionBar
           remainingCells={remaining[activeIndex]}

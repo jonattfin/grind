@@ -99,22 +99,23 @@ body {
 .editor-field label { font-size:.66rem; font-weight:700; text-transform:uppercase; color:var(--text-secondary); }
 .editor-input { background:#0a0a0c; border:1px solid var(--border-subtle); border-radius:var(--radius-sm); color:var(--text-primary); padding:8px 10px; outline:none; }
 
-.hero-stage { position:relative; z-index:5; flex:1 1 auto; display:flex; align-items:center; justify-content:center;
-  min-height:0; border-radius:var(--radius-md); overflow:hidden; background-repeat:no-repeat; background-position:center; background-size:cover; }
-.poster-frame { position:relative; height:100%; width:auto; max-width:min(720px,75%); max-height:100%; aspect-ratio:5/6;
-  background:transparent; border:0; overflow:hidden; box-shadow:0 26px 76px rgba(0,0,0,.92),0 0 0 1px rgba(255,255,255,.16); }
-.poster-frame.finished { box-shadow:0 0 38px rgba(var(--phase-accent-rgb),.32),0 26px 76px rgba(0,0,0,.92); }
-.poster-art { position:absolute; inset:0; z-index:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
-  padding:12% 10% 14%; background:rgba(10,10,12,.20); color:#f4f5f7; text-align:center; overflow:hidden; }
-.poster-art::after { content:""; position:absolute; inset:0; z-index:2; background:rgba(8,8,10,.08); pointer-events:none; }
-.poster-typography { position:relative; z-index:3; display:flex; flex-direction:column; align-items:center; width:100%; }
+.hero-stage { position:relative; z-index:5; flex:1 1 auto; display:flex; align-items:center; justify-content:flex-start;
+  min-height:0; border-radius:var(--radius-md); overflow:hidden; }
+.snake-photo { position:absolute; inset:0; min-width:0; min-height:0; overflow:hidden; border:1px solid var(--border-subtle); border-radius:var(--radius-md);
+  background-repeat:no-repeat; background-position:center; background-size:cover; box-shadow:0 26px 76px rgba(0,0,0,.92); }
+.focus-copy { position:absolute; z-index:6; left:28px; top:50%; width:min(38%,520px); transform:translateY(-50%);
+  display:flex; flex-direction:column; align-items:center; gap:18px; pointer-events:none; }
+.focus-card { position:relative; width:100%; aspect-ratio:5/3; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  padding:10% 8%; border:1.5px solid var(--border-strong); border-radius:var(--radius-md); background:rgba(20,20,22,.94);
+  box-shadow:0 20px 54px rgba(0,0,0,.58),0 0 0 1px rgba(255,255,255,.04); text-align:center; overflow:hidden; }
+.hero-stage.finished .snake-photo { box-shadow:0 0 38px rgba(var(--phase-accent-rgb),.32); }
 .poster-rule { width:68%; height:3px; background:var(--phase-accent); box-shadow:0 0 12px rgba(var(--phase-accent-rgb),.45); margin-bottom:22px; }
-.poster-word { font-family:Impact,"Arial Narrow",sans-serif; font-size:clamp(3.3rem,12vw,5.2rem); font-weight:900;
+.poster-word { font-family:Impact,"Arial Narrow",sans-serif; font-size:clamp(3.3rem,8vw,5.2rem); font-weight:900;
   letter-spacing:.1em; line-height:.94; color:var(--phase-accent); text-transform:uppercase; text-shadow:0 3px 18px rgba(0,0,0,.82); }
 .poster-pos { margin-top:14px; font-size:.86rem; font-weight:700; letter-spacing:.26em; color:#cfd3dc; text-transform:uppercase; }
-.poster-def { margin-top:22px; max-width:92%; font-size:clamp(.74rem,2.3vw,.9rem); font-weight:700; letter-spacing:.09em;
-  line-height:1.55; text-transform:uppercase; color:#e6e8ee; }
-.poster-bottom-nodes { position:absolute; bottom:14px; left:0; right:0; z-index:3; display:flex; align-items:center; justify-content:center; gap:28px; }
+.focus-message { max-width:520px; font-size:clamp(.78rem,1.35vw,.98rem); font-weight:700; letter-spacing:.09em;
+  line-height:1.55; text-align:center; text-transform:uppercase; color:#e6e8ee; }
+.poster-bottom-nodes { position:absolute; bottom:14px; left:0; right:0; display:flex; align-items:center; justify-content:center; gap:28px; }
 .ps-node { color:var(--phase-accent); font-size:20px; }
 #eaterCanvas { position:absolute; inset:0; width:100%; height:100%; z-index:4; pointer-events:none; }
 

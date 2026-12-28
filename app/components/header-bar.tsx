@@ -10,7 +10,7 @@ export function HeaderBar({ activeIndex, mode = "work" }: HeaderBarProps) {
     <header className="header-strip">
       <div className="brand-group">
         <span className="brand-title">GRIND</span>
-        <span className="mode-badge">{mode === "break" ? "BREAK · 10m" : `THEME ${activeIndex + 1} / ${FOCUS_TEMPLATES.length} · 50m · AUTO`}</span>
+        <span className="mode-badge">{mode === "break" ? "Break" : `${activeIndex + 1} / ${FOCUS_TEMPLATES.length}`}</span>
       </div>
     </header>
   );

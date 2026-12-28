@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { ActionBar } from "./components/action-bar";
 import { FOCUS_TEMPLATES } from "./components/focus-config";
-import { HeaderBar } from "./components/header-bar";
 import { Poster } from "./components/poster";
 
 export default function Home() {
@@ -104,16 +103,7 @@ export default function Home() {
   return (
     <div className="app-shell">
       <div className="main-column">
-        <HeaderBar
-          activeIndex={activeIndex}
-          mode={mode}
-        />
-        <div className="day-progress-wrap">
-          <span className="day-progress-label">CYCLE: {totalThemeSeconds - totalRemaining} / {totalThemeSeconds} ({dayProgress.toFixed(1)}%)</span>
-          <div className="day-progress-track"><div className="day-progress-fill" style={{ width: `${dayProgress}%` }} /></div>
-        </div>
         <Poster
-          template={template}
           word={word}
           pos={pos}
           def={def}

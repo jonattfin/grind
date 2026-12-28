@@ -1,10 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { FocusTemplate } from "./focus-config";
 
 type PosterProps = {
-  template: FocusTemplate;
   word: string;
   pos: string;
   def: string;
@@ -40,9 +38,8 @@ type TrailSegment = {
   y: number;
 };
 
-export function Poster({ template, word, pos, def, quote, eatenCount, remainingCells, breakRemaining, mode, isRunning, completed, activeIndex }: PosterProps) {
+export function Poster({ word, pos, def, quote, eatenCount, remainingCells, breakRemaining, mode, isRunning, completed, activeIndex }: PosterProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [symbolColors, setSymbolColors] = useState(["#00e676", "#29b6f6", "#ff40b5", "#ffb300"]);
   const [highlightedLetter, setHighlightedLetter] = useState(0);
   const blockRef = useRef<SnakeBlock[]>(
     Array.from({ length: 16 }, () => ({
@@ -57,36 +54,9 @@ export function Poster({ template, word, pos, def, quote, eatenCount, remainingC
   const frameRef = useRef<number>(0);
 
   useEffect(() => {
-    const palette = [
-      "#00e676",
-      "#29b6f6",
-      "#ffb300",
-      "#ff40b5",
-      "#00d4c7",
-      "#ff4b3e",
-      "#9c7cff",
-      "#f5f6f8",
-    ];
-
-    const randomizeColors = () => {
-      const shuffled = [...palette];
-      for (let index = shuffled.length - 1; index > 0; index--) {
-        const swapIndex = Math.floor(Math.random() * (index + 1));
-        [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
-      }
-      setSymbolColors(shuffled.slice(0, 4));
-    };
-
-    randomizeColors();
-    const intervalId = window.setInterval(randomizeColors, 1000);
-    return () => window.clearInterval(intervalId);
-  }, []);
-
-  useEffect(() => {
-    setHighlightedLetter(0);
     const intervalId = window.setInterval(() => {
       setHighlightedLetter((current) => (current + 1) % word.length);
-    }, 1000);
+    }, 1100);
     return () => window.clearInterval(intervalId);
   }, [word]);
 
@@ -107,11 +77,11 @@ export function Poster({ template, word, pos, def, quote, eatenCount, remainingC
       const ch = maskCanvas.height / ROWS;
       const left = x * cw;
       const top = y * ch;
-      maskCtx.fillStyle = "#ffb000";
+      maskCtx.fillStyle = "#00e676";
       maskCtx.fillRect(left + 1, top + 1, cw - 2, ch - 2);
-      maskCtx.fillStyle = "rgba(255, 224, 82, 0.72)";
+      maskCtx.fillStyle = "rgba(84, 255, 159, 0.72)";
       maskCtx.fillRect(left + cw * 0.18, top + ch * 0.18, cw * 0.64, ch * 0.64);
-      maskCtx.strokeStyle = "rgba(90, 55, 0, 0.9)";
+      maskCtx.strokeStyle = "rgba(0, 100, 52, 0.9)";
       maskCtx.lineWidth = Math.max(1, Math.min(cw, ch) * 0.12);
       maskCtx.strokeRect(left + 1.5, top + 1.5, cw - 3, ch - 3);
     };
@@ -227,7 +197,7 @@ export function Poster({ template, word, pos, def, quote, eatenCount, remainingC
           const positionFade = (i + 1) / trailRef.current.length;
           const alpha = Math.pow(positionFade, 1.35);
           if (alpha <= 0.02) continue;
-          const [r, g, b] = [255, 196, 0];
+          const [r, g, b] = [0, 230, 118];
           ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${(alpha * 0.92).toFixed(3)})`;
           ctx.shadowColor = `rgba(${r}, ${g}, ${b}, ${(alpha * 0.95).toFixed(3)})`;
           ctx.shadowBlur = i >= trailRef.current.length - 5
@@ -283,41 +253,62 @@ export function Poster({ template, word, pos, def, quote, eatenCount, remainingC
         className="snake-photo"
         aria-label="Focus photo"
       >
+        <span className="star-glow star-glow-a" aria-hidden="true" />
+        <span className="star-glow star-glow-b" aria-hidden="true" />
+        <span className="star-glow star-glow-c" aria-hidden="true" />
         <canvas ref={canvasRef} id="eaterCanvas" />
       </section>
       <section className="focus-copy" aria-label="Current focus">
-        <div className="focus-card">
-          <div className={`theme-countdown ${isRunning ? "running" : ""}`} aria-label="Theme time remaining">
-            {mode === "break" ? "Break · " : ""}
-            {String(Math.floor((mode === "break" ? breakRemaining : remainingCells) / 60)).padStart(2, "0")}:
-            {String((mode === "break" ? breakRemaining : remainingCells) % 60).padStart(2, "0")}
-          </div>
-          <div className="poster-rule" />
-          <div className="poster-word" aria-label={word}>
-            {Array.from(word).map((letter, index) => (
-              <span
-                key={`${letter}-${index}`}
-                className={index === highlightedLetter ? "poster-word-letter highlighted" : "poster-word-letter"}
-                aria-hidden="true"
-              >
-                {letter}
+        {(() => {
+          const totalSeconds = mode === "break" ? 600 : 3000;
+          const remainingSeconds = mode === "break" ? breakRemaining : remainingCells;
+          const elapsedFraction = Math.max(0, Math.min(1, (totalSeconds - remainingSeconds) / totalSeconds));
+          return (
+        <div
+          className={`pomodoro-watch ${isRunning ? "running" : ""}`}
+          role="timer"
+          aria-label={`${mode === "break" ? "Break" : "Theme"} time remaining: ${String(Math.floor(remainingSeconds / 60)).padStart(2, "0")}:${String(remainingSeconds % 60).padStart(2, "0")}`}
+        >
+          <div className="pomodoro-face">
+            <svg className="pomodoro-ring" viewBox="0 0 120 120" aria-hidden="true">
+              <circle className="pomodoro-track" cx="60" cy="60" r="54" />
+              <circle
+                className="pomodoro-progress"
+                cx="60"
+                cy="60"
+                r="54"
+                style={{
+                  strokeDashoffset: 339.292 * (remainingSeconds / totalSeconds),
+                }}
+              />
+            </svg>
+            <div className="pomodoro-content">
+              <span className="pomodoro-label">{mode === "break" ? "Break" : "Pomodoro"}</span>
+              <span className="pomodoro-time">
+                {String(Math.floor(remainingSeconds / 60)).padStart(2, "0")}:
+                {String(remainingSeconds % 60).padStart(2, "0")}
               </span>
-            ))}
-          </div>
-          <div className="poster-pos">{pos}</div>
-          <div className="poster-bottom-nodes" aria-hidden="true">
-            <span className="ps-node tri" style={{ color: symbolColors[0] }}>△</span>
-            <span className="ps-node cir" style={{ color: symbolColors[1] }}>○</span>
-            <span className="ps-node cro" style={{ color: symbolColors[2] }}>×</span>
-            <span className="ps-node squ" style={{ color: symbolColors[3] }}>□</span>
+            </div>
           </div>
         </div>
-        <div className="focus-message">{def}</div>
-        <blockquote
-          className="theme-quote"
-        >
-          “{quote}”
-        </blockquote>
+          );
+        })()}
+        <div className="poster-word" aria-label={word}>
+          {Array.from(word).map((letter, index) => (
+            <span
+              key={`${letter}-${index}`}
+              className={index === highlightedLetter ? "poster-word-letter highlighted" : "poster-word-letter"}
+              aria-hidden="true"
+            >
+              {letter}
+            </span>
+          ))}
+        </div>
+        <div className="poster-support">
+          <span className="poster-pos">{pos}</span>
+          <span className="poster-def">{def}</span>
+          <span className="poster-quote">“{quote}”</span>
+        </div>
       </section>
     </main>
   );

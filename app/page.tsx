@@ -108,6 +108,8 @@ export default function Home() {
           pos={pos}
           def={def}
           quote={quote}
+          accent={template.accent}
+          accentRgb={template.accentRgb}
           eatenCount={3000 - remaining[activeIndex]}
           remainingCells={remaining[activeIndex]}
           breakRemaining={breakRemaining}

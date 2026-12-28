@@ -1,0 +1,1928 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GRIND — 8-Hour Autonomous Focus Timer</title>
+  <style>
+    /* =====================================================================
+       DESIGN TOKENS & BASE THEME
+       Matte dark charcoal studio frame inspired by the framed dictionary poster.
+       ===================================================================== */
+    :root {
+      --bg-void: #0a0a0c;
+      --bg-surface: #121216;
+      --bg-elevated: #1a1a20;
+      --poster-charcoal: #141416;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.22);
+      --text-primary: #f5f6f8;
+      --text-secondary: #9ca3af;
+      --text-muted: #636976;
+
+      /* PlayStation-inspired geometric accent glows */
+      --neon-green: #00e676;   /* Triangle */
+      --neon-coral: #ff4b3e;   /* Circle (red/orange) */
+      --neon-blue: #29b6f6;    /* X (blue) */
+      --neon-pink: #ff40b5;    /* Square (pink) */
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 18px;
+
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-display: "Oswald", "Arial Narrow", "Impact", "Helvetica Neue", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      background-color: var(--bg-void);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      overflow-x: hidden;
+      overflow-y: auto;
+      line-height: 1.4;
+    }
+
+    .app-shell {
+      width: 100%;
+      height: 100dvh;
+      min-height: 100dvh;
+      max-width: none;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      padding: 12px 16px 18px;
+      gap: 12px;
+      position: relative;
+    }
+
+    /* Subtle ambient glow behind the framed poster */
+    .app-shell::before {
+      content: "";
+      position: fixed;
+      top: -120px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 720px;
+      height: 360px;
+      background:
+        radial-gradient(circle at 28% 40%, rgba(0, 230, 118, 0.06) 0%, transparent 55%),
+        radial-gradient(circle at 72% 45%, rgba(255, 64, 181, 0.05) 0%, transparent 55%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* =====================================================================
+       1. TOP HEADER BAR
+       ===================================================================== */
+    .header-strip {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 10px 14px;
+      background: rgba(18, 18, 22, 0.9);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-title {
+      font-size: 0.95rem;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    .mode-badge {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(41, 182, 246, 0.12);
+      border: 1px solid rgba(41, 182, 246, 0.35);
+      color: var(--neon-blue);
+      white-space: nowrap;
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: border-color 0.2s ease, background 0.2s ease, transform 0.1s ease;
+      white-space: nowrap;
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.09);
+      border-color: var(--border-strong);
+    }
+
+    .btn-ghost:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .btn-ghost.toggle-on {
+      background: rgba(0, 230, 118, 0.12);
+      border-color: rgba(0, 230, 118, 0.45);
+      color: var(--neon-green);
+    }
+
+    .btn-danger-ghost {
+      border-color: rgba(255, 75, 62, 0.28);
+      color: #ffb4ae;
+    }
+
+    .btn-danger-ghost:hover:not(:disabled) {
+      background: rgba(255, 75, 62, 0.12);
+      border-color: rgba(255, 75, 62, 0.55);
+      color: #ffd6d2;
+    }
+
+    #imageUploadInput {
+      display: none;
+    }
+
+    /* Day progress strip inside header */
+    .day-progress-wrap {
+      position: relative;
+      z-index: 9;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 14px;
+      background: rgba(18, 18, 22, 0.72);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+    }
+
+    .day-progress-label {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .day-progress-track {
+      flex: 1 1 auto;
+      height: 7px;
+      background: rgba(255, 255, 255, 0.07);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .day-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--neon-green), var(--neon-blue), var(--neon-pink));
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    /* =====================================================================
+       2. 8 WORKDAY TEMPLATE SELECTOR BAR
+       ===================================================================== */
+    .template-bar {
+      position: relative;
+      z-index: 9;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 6px;
+      background: rgba(18, 18, 22, 0.78);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      scrollbar-width: none;
+    }
+
+    .template-bar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .template-pill {
+      flex: 1 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 7px 12px;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+      min-width: 78px;
+    }
+
+    .template-pill:hover {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-primary);
+    }
+
+    .template-pill.active {
+      background: var(--bg-elevated);
+      border-color: rgba(255, 255, 255, 0.24);
+      color: var(--text-primary);
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    .template-pill.completed .pill-hour::after {
+      content: " ✓";
+      color: var(--neon-green);
+    }
+
+    .pill-hour {
+      font-family: var(--font-mono);
+      font-size: 0.62rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+
+    .template-pill.active .pill-hour {
+      color: var(--neon-blue);
+    }
+
+    .pill-word {
+      font-size: 0.76rem;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    /* =====================================================================
+       2B. MERMAID-STYLE 8-HOUR WORKDAY FLOWCHART
+       ===================================================================== */
+    .mermaid-panel {
+      position: relative;
+      z-index: 8;
+      background: rgba(18, 18, 22, 0.88);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      overflow-x: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
+    }
+
+    .mermaid-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .mermaid-title {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    .mermaid-legend {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      color: var(--text-muted);
+    }
+
+    .legend-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+
+    .legend-dot.done { background: var(--neon-green); box-shadow: 0 0 6px var(--neon-green); }
+    .legend-dot.active { background: var(--neon-blue); box-shadow: 0 0 6px var(--neon-blue); }
+    .legend-dot.upcoming { background: rgba(255, 255, 255, 0.25); }
+
+    .mermaid-flow {
+      display: flex;
+      align-items: stretch;
+      gap: 10px;
+      min-width: 700px;
+    }
+
+    .mermaid-subgraph {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 10px 10px;
+      border: 1px dashed rgba(255, 255, 255, 0.16);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.02);
+      flex: 1 1 auto;
+    }
+
+    .mermaid-subgraph-label {
+      font-family: var(--font-mono);
+      font-size: 0.62rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      padding: 0 2px;
+    }
+
+    .mermaid-subgraph-nodes {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1 1 auto;
+    }
+
+    .m-node {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 8px 8px;
+      background: #141418;
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      border-radius: 8px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease, background 0.2s ease;
+      font-family: var(--font-mono);
+      min-width: 68px;
+    }
+
+    .m-node:hover {
+      transform: translateY(-1px);
+      border-color: rgba(255, 255, 255, 0.38);
+      color: var(--text-primary);
+    }
+
+    .m-node-id {
+      font-size: 0.6rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      opacity: 0.72;
+    }
+
+    .m-node-label {
+      font-family: var(--font-sans);
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .m-node.completed {
+      border-color: rgba(0, 230, 118, 0.65);
+      background: rgba(0, 230, 118, 0.08);
+      color: var(--neon-green);
+      box-shadow: 0 0 12px rgba(0, 230, 118, 0.16);
+    }
+
+    .m-node.active {
+      border-color: var(--neon-blue);
+      background: rgba(41, 182, 246, 0.14);
+      color: #ffffff;
+      box-shadow: 0 0 16px rgba(41, 182, 246, 0.32);
+    }
+
+    .m-node.active .m-node-id {
+      color: var(--neon-blue);
+      opacity: 1;
+    }
+
+    .m-arrow {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(255, 255, 255, 0.28);
+    }
+
+    .m-arrow.active-edge {
+      color: var(--neon-blue);
+    }
+
+    .m-arrow.done-edge {
+      color: var(--neon-green);
+    }
+
+    .m-bridge-arrow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      align-self: center;
+      color: rgba(255, 255, 255, 0.28);
+      margin-top: 16px;
+    }
+
+    /* Inline Editor Panel for Customizing Word / POS / Definition */
+    .editor-popover {
+      display: none;
+      position: relative;
+      z-index: 20;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.8);
+    }
+
+    .editor-popover.open {
+      display: flex;
+    }
+
+    .editor-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1 1 130px;
+    }
+
+    .editor-field.wide {
+      flex: 2 1 280px;
+    }
+
+    .editor-field label {
+      font-size: 0.66rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    .editor-input {
+      background: #0a0a0c;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 0.84rem;
+      padding: 8px 10px;
+      outline: none;
+    }
+
+    .editor-input:focus {
+      border-color: var(--neon-blue);
+    }
+
+    /* =====================================================================
+       3. HERO STAGE — FRAMED 5:6 POSTER + 50×60 AUTONOMOUS EATER CANVAS
+       ===================================================================== */
+    .hero-stage {
+      position: relative;
+      z-index: 5;
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 0;
+      gap: 12px;
+    }
+
+    .poster-frame {
+      position: relative;
+      height: 100%;
+      width: auto;
+      max-width: min(560px, calc(100vw - 32px));
+      max-height: 100%;
+      aspect-ratio: 5 / 6; /* Exact 50 cols × 60 rows ratio */
+      background: var(--poster-charcoal);
+      border: 9px solid #f0f1f4; /* Crisp white outer frame border */
+      border-radius: 4px;
+      box-shadow:
+        0 26px 76px rgba(0, 0, 0, 0.92),
+        0 0 0 1px rgba(255, 255, 255, 0.16);
+      overflow: hidden;
+      transition: box-shadow 0.45s ease;
+    }
+
+    .poster-frame.finished {
+      box-shadow:
+        0 0 38px rgba(0, 230, 118, 0.32),
+        0 0 72px rgba(41, 182, 246, 0.18),
+        0 26px 76px rgba(0, 0, 0, 0.92);
+    }
+
+    /* Layer 1: Always-visible Dictionary Poster */
+    .poster-art {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12% 10% 14%;
+      background: radial-gradient(circle at 50% 35%, #1d1d21 0%, #141416 68%, #0e0e10 100%);
+      color: #f4f5f7;
+      text-align: center;
+      user-select: none;
+      overflow: hidden;
+    }
+
+    .poster-bg-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0;
+      transition: opacity 0.28s ease;
+      z-index: 1;
+    }
+
+    .poster-art.has-custom-image .poster-bg-img {
+      opacity: 1;
+    }
+
+    .poster-art.has-custom-image .poster-typography {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .poster-typography {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+    }
+
+    /* Thin horizontal rule above the bold word */
+    .poster-rule {
+      width: 68%;
+      height: 3px;
+      background: #f5f6f8;
+      border-radius: 2px;
+      margin-bottom: 22px;
+      opacity: 0.92;
+    }
+
+    .poster-word {
+      font-family: var(--font-display);
+      font-size: clamp(3.3rem, 12vw, 5.2rem);
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      line-height: 0.94;
+      color: #ffffff;
+      text-transform: uppercase;
+      word-break: break-word;
+    }
+
+    .poster-pos {
+      margin-top: 14px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      letter-spacing: 0.26em;
+      color: #cfd3dc;
+      text-transform: uppercase;
+    }
+
+    .poster-def {
+      margin-top: 22px;
+      max-width: 92%;
+      font-size: clamp(0.74rem, 2.3vw, 0.9rem);
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      line-height: 1.55;
+      text-transform: uppercase;
+      color: #e6e8ee;
+    }
+
+    /* Glowing PlayStation-style geometric accent nodes along the very bottom edge */
+    .poster-bottom-nodes {
+      position: absolute;
+      bottom: 14px;
+      left: 0;
+      right: 0;
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 28px;
+      pointer-events: none;
+    }
+
+    .ps-node {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      opacity: 0.92;
+    }
+
+    .ps-node.tri svg { filter: drop-shadow(0 0 7px var(--neon-green)); }
+    .ps-node.cir svg { filter: drop-shadow(0 0 7px var(--neon-coral)); }
+    .ps-node.cro svg { filter: drop-shadow(0 0 7px var(--neon-blue)); }
+    .ps-node.squ svg { filter: drop-shadow(0 0 7px var(--neon-pink)); }
+
+    /* Layer 2: High-DPI HTML5 Canvas (50×60 = 3,000 cells, NO snake head) */
+    #eaterCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 4;
+      pointer-events: none;
+      display: block;
+    }
+
+    /* Completion Overlay */
+    .completion-overlay {
+      display: none;
+      position: absolute;
+      inset: 0;
+      z-index: 12;
+      background: rgba(10, 10, 12, 0.86);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .completion-overlay.visible {
+      display: flex;
+      animation: fadeInUp 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .completion-title {
+      font-size: clamp(1.15rem, 3.8vw, 1.55rem);
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--neon-green);
+      text-shadow: 0 0 18px rgba(0, 230, 118, 0.45);
+    }
+
+    .completion-sub {
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+      max-width: 82%;
+    }
+
+    .completion-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 6px;
+    }
+
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(10px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* =====================================================================
+       4. BOTTOM ACTION BAR
+       ===================================================================== */
+    .action-bar {
+      position: relative;
+      z-index: 10;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      box-shadow: 0 14px 42px rgba(0, 0, 0, 0.78);
+    }
+
+    .timer-block {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 175px;
+    }
+
+    .countdown-display {
+      font-family: var(--font-mono);
+      font-size: clamp(1.95rem, 5vw, 2.55rem);
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      line-height: 1.05;
+      color: var(--text-primary);
+      transition: color 0.25s ease, text-shadow 0.25s ease;
+    }
+
+    .countdown-display.running {
+      color: var(--neon-green);
+      text-shadow: 0 0 16px rgba(0, 230, 118, 0.38);
+    }
+
+    .cells-meta {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+      letter-spacing: 0.02em;
+    }
+
+    .controls-cluster {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      flex: 1 1 auto;
+      justify-content: flex-end;
+    }
+
+    /* Speed Multiplier Pills */
+    .speed-group {
+      display: inline-flex;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .speed-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 6px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.18s ease, color 0.18s ease;
+    }
+
+    .speed-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .speed-btn.active {
+      background: rgba(41, 182, 246, 0.18);
+      color: var(--neon-blue);
+    }
+
+    /* Primary Play / Pause Button */
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-width: 132px;
+      padding: 12px 22px;
+      font-family: var(--font-sans);
+      font-size: 0.88rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #04150a;
+      background: linear-gradient(135deg, var(--neon-green) 0%, #00c853 100%);
+      border: none;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      box-shadow: 0 0 20px rgba(0, 230, 118, 0.3);
+      transition: transform 0.12s ease, box-shadow 0.2s ease, background 0.2s ease;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 0 28px rgba(0, 230, 118, 0.5);
+    }
+
+    .btn-primary:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .btn-primary.paused-state {
+      background: linear-gradient(135deg, var(--neon-blue) 0%, #0288d1 100%);
+      box-shadow: 0 0 20px rgba(41, 182, 246, 0.3);
+      color: #021118;
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.45;
+      cursor: default;
+      box-shadow: none;
+    }
+
+    @media (max-width: 640px) {
+      .app-shell {
+        padding: 10px 12px 16px;
+      }
+      .poster-frame {
+        max-width: 340px;
+        border-width: 7px;
+      }
+      .action-bar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+      }
+      .timer-block {
+        flex-direction: row;
+        align-items: baseline;
+        justify-content: space-between;
+      }
+      .controls-cluster {
+        justify-content: space-between;
+      }
+      .btn-primary {
+        flex: 1 1 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 1. TOP HEADER -->
+    <header class="header-strip">
+      <div class="brand-group">
+        <span class="brand-title">GRIND</span>
+        <span class="mode-badge" id="blockBadge">HOUR 1 / 8 · 50m</span>
+      </div>
+
+      <div class="header-controls">
+        <button type="button" class="btn-ghost" id="autoAdvanceBtn" aria-pressed="false">Auto-Advance: Off</button>
+        <button type="button" class="btn-ghost" id="editTextBtn">Edit Text</button>
+        <button type="button" class="btn-ghost" id="uploadImgBtn">Upload Image</button>
+        <button type="button" class="btn-ghost" id="clearImgBtn" style="display: none;">Clear Image</button>
+        <input type="file" id="imageUploadInput" accept="image/*" />
+        <button type="button" class="btn-ghost" id="headerResetBtn">Reset Block</button>
+        <button type="button" class="btn-ghost btn-danger-ghost" id="resetDayBtn">Reset Day</button>
+      </div>
+    </header>
+
+    <!-- 8-HOUR DAY PROGRESS BAR -->
+    <div class="day-progress-wrap" aria-label="8-Hour Day Progress">
+      <span class="day-progress-label" id="dayProgressLabel">DAY: 0 / 24,000 (0.0%)</span>
+      <div class="day-progress-track">
+        <div class="day-progress-fill" id="dayProgressFill"></div>
+      </div>
+    </div>
+
+    <!-- 2. 8 WORKDAY TEMPLATE SELECTOR BAR -->
+    <nav class="template-bar" id="templateBar" aria-label="8-Hour Workday Templates"></nav>
+
+    <!-- INLINE POPOVER FOR CUSTOMIZING POSTER TEXT -->
+    <div class="editor-popover" id="editorPopover">
+      <div class="editor-field">
+        <label for="inputWord">Word</label>
+        <input type="text" class="editor-input" id="inputWord" maxlength="20" />
+      </div>
+      <div class="editor-field">
+        <label for="inputPos">Part of Speech</label>
+        <input type="text" class="editor-input" id="inputPos" maxlength="20" />
+      </div>
+      <div class="editor-field wide">
+        <label for="inputDef">Definition</label>
+        <input type="text" class="editor-input" id="inputDef" />
+      </div>
+      <button type="button" class="btn-ghost" id="closeEditorBtn">Done</button>
+    </div>
+
+    <!-- 3. HERO STAGE -->
+    <main class="hero-stage">
+      <div class="poster-frame" id="posterFrame">
+        <!-- Always-visible Dictionary Poster -->
+        <div class="poster-art" id="posterArt">
+          <img class="poster-bg-img" id="posterBgImg" alt="Custom uploaded poster" />
+          <div class="poster-typography">
+            <div class="poster-rule"></div>
+            <div class="poster-word" id="posterWord">GRIND</div>
+            <div class="poster-pos" id="posterPos">VERB</div>
+            <div class="poster-def" id="posterDef">
+              TO PERFORM REPETITIVE TASKS OVER AND OVER IN ORDER TO ATTAIN A GOAL
+            </div>
+          </div>
+
+          <!-- PlayStation-style geometric accent nodes along the very bottom edge -->
+          <div class="poster-bottom-nodes" aria-hidden="true">
+            <div class="ps-node tri">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none">
+                <polygon points="12,3 21,19 3,19" stroke="#00e676" stroke-width="2.4" stroke-linejoin="round" />
+              </svg>
+            </div>
+            <div class="ps-node cir">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none">
+                <circle cx="12" cy="12" r="8" stroke="#ff4b3e" stroke-width="2.4" />
+              </svg>
+            </div>
+            <div class="ps-node cro">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none">
+                <line x1="5" y1="5" x2="19" y2="19" stroke="#29b6f6" stroke-width="2.4" stroke-linecap="round" />
+                <line x1="19" y1="5" x2="5" y2="19" stroke="#29b6f6" stroke-width="2.4" stroke-linecap="round" />
+              </svg>
+            </div>
+            <div class="ps-node squ">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none">
+                <rect x="4" y="4" width="16" height="16" rx="1.5" stroke="#ff40b5" stroke-width="2.4" />
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- High-DPI 50×60 Canvas (3,000 cells, NO snake head) -->
+        <canvas id="eaterCanvas"></canvas>
+
+        <!-- Completion Overlay -->
+        <div class="completion-overlay" id="completionOverlay">
+          <div class="completion-title" id="completionTitle">HOUR COMPLETE — READY FOR NEXT BLOCK</div>
+          <div class="completion-sub" id="completionSub">All 3,000 cells consumed in this 50-minute focus block.</div>
+          <div class="completion-actions">
+            <button type="button" class="btn-ghost" id="overlayResetBtn">Repeat Hour</button>
+            <button type="button" class="btn-primary" id="nextHourBtn">Next Hour →</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- 4. BOTTOM ACTION BAR -->
+    <section class="action-bar" aria-label="Timer controls">
+      <div class="timer-block">
+        <div class="countdown-display" id="countdownDisplay">50:00</div>
+        <div class="cells-meta" id="cellsMeta">3,000 left · 0.0% eaten</div>
+      </div>
+
+      <div class="controls-cluster">
+        <div class="speed-group" role="group" aria-label="Simulation speed">
+          <button type="button" class="speed-btn active" data-speed="1">1x</button>
+          <button type="button" class="speed-btn" data-speed="10">10x</button>
+          <button type="button" class="speed-btn" data-speed="60">60x</button>
+          <button type="button" class="speed-btn" data-speed="300">300x</button>
+        </div>
+
+        <button type="button" class="btn-ghost" id="barResetBtn">Reset</button>
+
+        <button type="button" class="btn-primary" id="playPauseBtn">
+          <span id="playPauseLabel">Play</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 5. MERMAID-STYLE 8-HOUR WORKDAY FLOWCHART -->
+    <section class="mermaid-panel" aria-label="8-Hour Workday Flow Diagram">
+      <div class="mermaid-header">
+        <span class="mermaid-title">flowchart LR · 8-Hour Workday</span>
+        <div class="mermaid-legend">
+          <span><i class="legend-dot done"></i>Completed</span>
+          <span><i class="legend-dot active"></i>Active</span>
+          <span><i class="legend-dot upcoming"></i>Upcoming</span>
+        </div>
+      </div>
+      <div class="mermaid-flow" id="mermaidFlow"></div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* =================================================================
+         8 WORKDAY TEMPLATES (8 × 50-Minute Focus Blocks = 8-Hour Day)
+         ================================================================= */
+      const TEMPLATES = [
+        {
+          word: "GRIND",
+          pos: "VERB",
+          def: "TO PERFORM REPETITIVE TASKS OVER AND OVER IN ORDER TO ATTAIN A GOAL"
+        },
+        {
+          word: "FOCUS",
+          pos: "NOUN",
+          def: "THE CENTER OF INTEREST OR ACTIVITY; DIRECTED ATTENTION ON ONE GOAL"
+        },
+        {
+          word: "BUILD",
+          pos: "VERB",
+          def: "TO CONSTRUCT SOMETHING LASTING, ONE SMALL PIECE AT A TIME"
+        },
+        {
+          word: "CREATE",
+          pos: "VERB",
+          def: "TO BRING AN ORIGINAL IDEA INTO REALITY THROUGH CONSISTENT EFFORT"
+        },
+        {
+          word: "FLOW",
+          pos: "NOUN",
+          def: "A STATE OF DEEP IMMERSION WHERE TIME AND DISTRACTION FADE AWAY"
+        },
+        {
+          word: "SHIP",
+          pos: "VERB",
+          def: "TO FINISH, PUBLISH, AND DELIVER YOUR WORK INTO THE WORLD"
+        },
+        {
+          word: "REFINE",
+          pos: "VERB",
+          def: "TO REMOVE NOISE AND SHARPEN THE DETAILS UNTIL IT IS RIGHT"
+        },
+        {
+          word: "REST",
+          pos: "NOUN",
+          def: "RECOVERY AND RENEWAL THAT RESTORES CLARITY FOR THE NEXT CYCLE"
+        }
+      ];
+
+      /* =================================================================
+         GRID & STATE CONFIGURATION (50 x 60 = 3,000 cells = 50 minutes)
+         ================================================================= */
+      const COLS = 50;
+      const ROWS = 60;
+      const TOTAL_CELLS = COLS * ROWS;
+      const STORAGE_KEY = "grind_8h_focus_v1";
+      const DIRS = [
+        [0, -1], // up
+        [1, 0],  // right
+        [0, 1],  // down
+        [-1, 0]  // left
+      ];
+
+      // Per-hour state array (8 blocks)
+      const blocks = TEMPLATES.map((tpl) => ({
+        eaten: new Uint8Array(TOTAL_CELLS),
+        eatenCount: 0,
+        curX: Math.floor(COLS / 2),
+        curY: Math.floor(ROWS / 2),
+        lastDir: 1,
+        completed: false,
+        customWord: null,
+        customPos: null,
+        customDef: null,
+        customImage: null
+      }));
+
+      let activeTemplateIdx = 0;
+      let autoAdvance = false;
+
+      // Vibrant multi-color snake trail buffer (NO head)
+      const TRAIL_MAX_LEN = 38;
+      const trail = [];
+      let colorStep = 0;
+
+      // Neon PlayStation-inspired palette cycle (emerald -> cyan -> blue -> pink -> coral -> amber)
+      const TRAIL_PALETTE = [
+        [0, 230, 118],   // emerald green
+        [0, 229, 255],   // cyan
+        [41, 182, 246],  // neon blue
+        [255, 64, 181],  // neon pink
+        [255, 75, 62],   // coral / red
+        [255, 196, 0]    // amber
+      ];
+
+      function sampleTrailColor(t) {
+        const scaled = ((t % 1) + 1) % 1 * TRAIL_PALETTE.length;
+        const i0 = Math.floor(scaled) % TRAIL_PALETTE.length;
+        const i1 = (i0 + 1) % TRAIL_PALETTE.length;
+        const frac = scaled - Math.floor(scaled);
+        const c0 = TRAIL_PALETTE[i0];
+        const c1 = TRAIL_PALETTE[i1];
+        return [
+          Math.round(c0[0] + (c1[0] - c0[0]) * frac),
+          Math.round(c0[1] + (c1[1] - c0[1]) * frac),
+          Math.round(c0[2] + (c1[2] - c0[2]) * frac)
+        ];
+      }
+
+      // Offscreen mask canvas holds all permanently eaten dark matte cells
+      const maskCanvas = document.createElement("canvas");
+      const maskCtx = maskCanvas.getContext("2d");
+
+      // Simulation timing
+      let isRunning = false;
+      let speed = 1;
+      let lastFrameTime = 0;
+      let eatAccumulator = 0;
+      let rafId = null;
+      let lastSaveTime = 0;
+
+      /* =================================================================
+         DOM REFERENCES
+         ================================================================= */
+      const blockBadge = document.getElementById("blockBadge");
+      const templateBar = document.getElementById("templateBar");
+      const posterFrame = document.getElementById("posterFrame");
+      const posterArt = document.getElementById("posterArt");
+      const posterBgImg = document.getElementById("posterBgImg");
+      const posterWord = document.getElementById("posterWord");
+      const posterPos = document.getElementById("posterPos");
+      const posterDef = document.getElementById("posterDef");
+
+      const canvas = document.getElementById("eaterCanvas");
+      const ctx = canvas.getContext("2d");
+
+      const completionOverlay = document.getElementById("completionOverlay");
+      const completionTitle = document.getElementById("completionTitle");
+      const completionSub = document.getElementById("completionSub");
+      const nextHourBtn = document.getElementById("nextHourBtn");
+      const overlayResetBtn = document.getElementById("overlayResetBtn");
+
+      const countdownDisplay = document.getElementById("countdownDisplay");
+      const cellsMeta = document.getElementById("cellsMeta");
+      const dayProgressLabel = document.getElementById("dayProgressLabel");
+      const dayProgressFill = document.getElementById("dayProgressFill");
+
+      const playPauseBtn = document.getElementById("playPauseBtn");
+      const playPauseLabel = document.getElementById("playPauseLabel");
+      const speedButtons = Array.from(document.querySelectorAll(".speed-btn"));
+      const autoAdvanceBtn = document.getElementById("autoAdvanceBtn");
+
+      const editTextBtn = document.getElementById("editTextBtn");
+      const editorPopover = document.getElementById("editorPopover");
+      const closeEditorBtn = document.getElementById("closeEditorBtn");
+      const inputWord = document.getElementById("inputWord");
+      const inputPos = document.getElementById("inputPos");
+      const inputDef = document.getElementById("inputDef");
+
+      const uploadImgBtn = document.getElementById("uploadImgBtn");
+      const clearImgBtn = document.getElementById("clearImgBtn");
+      const imageUploadInput = document.getElementById("imageUploadInput");
+      const headerResetBtn = document.getElementById("headerResetBtn");
+      const resetDayBtn = document.getElementById("resetDayBtn");
+      const barResetBtn = document.getElementById("barResetBtn");
+      const mermaidFlow = document.getElementById("mermaidFlow");
+
+      /* =================================================================
+         SAFE LOCALSTORAGE PERSISTENCE
+         ================================================================= */
+      function encodeGridBase64(uint8) {
+        let binary = "";
+        for (let i = 0; i < uint8.length; i++) {
+          binary += uint8[i] ? "1" : "0";
+        }
+        // Pack 8 bits per byte for compact storage
+        const bytes = new Uint8Array(Math.ceil(binary.length / 8));
+        for (let i = 0; i < binary.length; i += 8) {
+          let byteVal = 0;
+          for (let b = 0; b < 8 && i + b < binary.length; b++) {
+            if (binary[i + b] === "1") byteVal |= (1 << (7 - b));
+          }
+          bytes[i >> 3] = byteVal;
+        }
+        let binStr = "";
+        for (let i = 0; i < bytes.length; i++) {
+          binStr += String.fromCharCode(bytes[i]);
+        }
+        return btoa(binStr);
+      }
+
+      function decodeGridBase64(b64, targetUint8) {
+        const binStr = atob(b64);
+        let idx = 0;
+        for (let i = 0; i < binStr.length && idx < targetUint8.length; i++) {
+          const byteVal = binStr.charCodeAt(i);
+          for (let b = 7; b >= 0 && idx < targetUint8.length; b--) {
+            targetUint8[idx++] = (byteVal & (1 << b)) ? 1 : 0;
+          }
+        }
+      }
+
+      function saveState(force) {
+        const now = performance.now();
+        if (!force && now - lastSaveTime < 1200) return;
+        lastSaveTime = now;
+
+        try {
+          const payload = {
+            activeTemplateIdx,
+            speed,
+            autoAdvance,
+            blocks: blocks.map((blk) => ({
+              grid: encodeGridBase64(blk.eaten),
+              eatenCount: blk.eatenCount,
+              curX: blk.curX,
+              curY: blk.curY,
+              lastDir: blk.lastDir,
+              completed: blk.completed,
+              customWord: blk.customWord,
+              customPos: blk.customPos,
+              customDef: blk.customDef,
+              customImage: blk.customImage
+            }))
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        } catch (_err) {
+          // Safe fallback if storage quota is exceeded or blocked
+        }
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const data = JSON.parse(raw);
+          if (!data || !Array.isArray(data.blocks)) return;
+
+          if (typeof data.activeTemplateIdx === "number" && data.activeTemplateIdx >= 0 && data.activeTemplateIdx < TEMPLATES.length) {
+            activeTemplateIdx = data.activeTemplateIdx;
+          }
+          if ([1, 10, 60, 300].includes(data.speed)) {
+            speed = data.speed;
+          }
+          if (typeof data.autoAdvance === "boolean") {
+            autoAdvance = data.autoAdvance;
+          }
+
+          data.blocks.forEach((saved, i) => {
+            if (!blocks[i] || !saved) return;
+            if (typeof saved.grid === "string") {
+              blocks[i].eaten.fill(0);
+              decodeGridBase64(saved.grid, blocks[i].eaten);
+              let count = 0;
+              for (let k = 0; k < TOTAL_CELLS; k++) {
+                if (blocks[i].eaten[k]) count++;
+              }
+              blocks[i].eatenCount = count;
+            }
+            if (typeof saved.curX === "number") blocks[i].curX = Math.max(0, Math.min(COLS - 1, saved.curX));
+            if (typeof saved.curY === "number") blocks[i].curY = Math.max(0, Math.min(ROWS - 1, saved.curY));
+            if (typeof saved.lastDir === "number") blocks[i].lastDir = saved.lastDir;
+            blocks[i].completed = Boolean(saved.completed) || blocks[i].eatenCount >= TOTAL_CELLS;
+            blocks[i].customWord = saved.customWord || null;
+            blocks[i].customPos = saved.customPos || null;
+            blocks[i].customDef = saved.customDef || null;
+            blocks[i].customImage = saved.customImage || null;
+          });
+        } catch (_err) {
+          // Ignore malformed persisted data
+        }
+      }
+
+      function getBlockDisplay(idx) {
+        const tpl = TEMPLATES[idx];
+        const blk = blocks[idx];
+        return {
+          word: blk.customWord || tpl.word,
+          pos: blk.customPos !== null ? blk.customPos : tpl.pos,
+          def: blk.customDef !== null ? blk.customDef : tpl.def,
+          image: blk.customImage || null
+        };
+      }
+
+      /* =================================================================
+         MERMAID-STYLE 8-HOUR WORKDAY FLOWCHART
+         ================================================================= */
+      const PHASES = [
+        { label: "Morning", indices: [0, 1, 2] },
+        { label: "Midday", indices: [3, 4, 5] },
+        { label: "Afternoon", indices: [6, 7] }
+      ];
+
+      function createArrowSvg(edgeClass) {
+        const wrap = document.createElement("span");
+        wrap.className = `m-arrow ${edgeClass}`;
+        wrap.setAttribute("aria-hidden", "true");
+        wrap.innerHTML = `<svg width="16" height="12" viewBox="0 0 16 12" fill="none">
+          <path d="M1 6H14M14 6L9.5 1.5M14 6L9.5 10.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`;
+        return wrap;
+      }
+
+      function renderMermaidDiagram() {
+        if (!mermaidFlow) return;
+        mermaidFlow.innerHTML = "";
+
+        PHASES.forEach((phase, pIdx) => {
+          const subgraph = document.createElement("div");
+          subgraph.className = "mermaid-subgraph";
+
+          const label = document.createElement("div");
+          label.className = "mermaid-subgraph-label";
+          label.textContent = phase.label;
+          subgraph.appendChild(label);
+
+          const nodesWrap = document.createElement("div");
+          nodesWrap.className = "mermaid-subgraph-nodes";
+
+          phase.indices.forEach((tplIdx, i) => {
+            const disp = getBlockDisplay(tplIdx);
+            const node = document.createElement("button");
+            node.type = "button";
+            node.className = "m-node";
+            if (blocks[tplIdx].completed) node.classList.add("completed");
+            else if (tplIdx === activeTemplateIdx) node.classList.add("active");
+
+            const idSpan = document.createElement("span");
+            idSpan.className = "m-node-id";
+            idSpan.textContent = `H${tplIdx + 1}`;
+
+            const lblSpan = document.createElement("span");
+            lblSpan.className = "m-node-label";
+            lblSpan.textContent = disp.word;
+
+            node.appendChild(idSpan);
+            node.appendChild(lblSpan);
+            node.addEventListener("click", () => selectTemplate(tplIdx));
+            nodesWrap.appendChild(node);
+
+            if (i < phase.indices.length - 1) {
+              const nextIdx = phase.indices[i + 1];
+              let edgeCls = "";
+              if (blocks[tplIdx].completed) edgeCls = "done-edge";
+              else if (nextIdx === activeTemplateIdx) edgeCls = "active-edge";
+              nodesWrap.appendChild(createArrowSvg(edgeCls));
+            }
+          });
+
+          subgraph.appendChild(nodesWrap);
+          mermaidFlow.appendChild(subgraph);
+
+          if (pIdx < PHASES.length - 1) {
+            const lastInPhase = phase.indices[phase.indices.length - 1];
+            const firstInNext = PHASES[pIdx + 1].indices[0];
+            let bridgeCls = "m-bridge-arrow ";
+            if (blocks[lastInPhase].completed) bridgeCls += "done-edge";
+            else if (firstInNext === activeTemplateIdx) bridgeCls += "active-edge";
+            mermaidFlow.appendChild(createArrowSvg(bridgeCls));
+          }
+        });
+      }
+
+      /* =================================================================
+         TEMPLATE BAR RENDERING & SWITCHING
+         ================================================================= */
+      function renderTemplateBar() {
+        templateBar.innerHTML = "";
+        TEMPLATES.forEach((_tpl, idx) => {
+          const disp = getBlockDisplay(idx);
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "template-pill";
+          if (idx === activeTemplateIdx) btn.classList.add("active");
+          if (blocks[idx].completed) btn.classList.add("completed");
+
+          const hourLabel = document.createElement("span");
+          hourLabel.className = "pill-hour";
+          hourLabel.textContent = `HR ${idx + 1}`;
+
+          const wordLabel = document.createElement("span");
+          wordLabel.className = "pill-word";
+          wordLabel.textContent = disp.word;
+
+          btn.appendChild(hourLabel);
+          btn.appendChild(wordLabel);
+          btn.addEventListener("click", () => selectTemplate(idx));
+          templateBar.appendChild(btn);
+        });
+        renderMermaidDiagram();
+      }
+
+      function syncPosterToActiveBlock() {
+        const disp = getBlockDisplay(activeTemplateIdx);
+        const blk = blocks[activeTemplateIdx];
+
+        posterWord.textContent = disp.word;
+        posterPos.textContent = disp.pos;
+        posterDef.textContent = disp.def;
+
+        if (disp.image) {
+          posterBgImg.src = disp.image;
+          posterArt.classList.add("has-custom-image");
+          clearImgBtn.style.display = "inline-block";
+        } else {
+          posterBgImg.removeAttribute("src");
+          posterArt.classList.remove("has-custom-image");
+          clearImgBtn.style.display = "none";
+        }
+
+        inputWord.value = disp.word;
+        inputPos.value = disp.pos;
+        inputDef.value = disp.def;
+
+        blockBadge.textContent = `HOUR ${activeTemplateIdx + 1} / 8 · 50m`;
+        trail.length = 0;
+        eatAccumulator = 0;
+
+        rebuildMaskCanvas();
+        renderFrame();
+
+        if (blk.completed || blk.eatenCount >= TOTAL_CELLS) {
+          isRunning = false;
+          posterFrame.classList.add("finished");
+          playPauseLabel.textContent = "Done";
+          playPauseBtn.disabled = true;
+          playPauseBtn.classList.remove("paused-state");
+          populateCompletionOverlay();
+          completionOverlay.classList.add("visible");
+        } else {
+          posterFrame.classList.remove("finished");
+          completionOverlay.classList.remove("visible");
+          playPauseBtn.disabled = false;
+          playPauseLabel.textContent = isRunning ? "Pause" : "Play";
+          playPauseBtn.classList.toggle("paused-state", isRunning);
+        }
+
+        updateUI();
+      }
+
+      function selectTemplate(idx) {
+        saveState(true);
+        activeTemplateIdx = idx;
+        renderTemplateBar();
+        syncPosterToActiveBlock();
+        saveState(true);
+      }
+
+      /* =================================================================
+         HIGH-DPI CANVAS SIZING
+         ================================================================= */
+      function resizeCanvas() {
+        const rect = posterFrame.getBoundingClientRect();
+        const viewW = Math.max(1, rect.width);
+        const viewH = Math.max(1, rect.height);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        canvas.width = Math.round(viewW * dpr);
+        canvas.height = Math.round(viewH * dpr);
+        maskCanvas.width = canvas.width;
+        maskCanvas.height = canvas.height;
+
+        rebuildMaskCanvas();
+        renderFrame();
+      }
+
+      function drawEatenCellToMask(x, y) {
+        const cw = maskCanvas.width / COLS;
+        const ch = maskCanvas.height / ROWS;
+        maskCtx.fillStyle = "#0a0a0c";
+        maskCtx.fillRect(x * cw - 0.35, y * ch - 0.35, cw + 0.7, ch + 0.7);
+      }
+
+      function rebuildMaskCanvas() {
+        const blk = blocks[activeTemplateIdx];
+        maskCtx.clearRect(0, 0, maskCanvas.width, maskCanvas.height);
+        for (let y = 0; y < ROWS; y++) {
+          const rowOffset = y * COLS;
+          for (let x = 0; x < COLS; x++) {
+            if (blk.eaten[rowOffset + x] === 1) {
+              drawEatenCellToMask(x, y);
+            }
+          }
+        }
+      }
+
+      /* =================================================================
+         SMART RANDOM-WALK PATHFINDING (NO STALLS)
+         ================================================================= */
+      function idxOf(x, y) {
+        return y * COLS + x;
+      }
+
+      function inBounds(x, y) {
+        return x >= 0 && x < COLS && y >= 0 && y < ROWS;
+      }
+
+      function pickNextCell(blk) {
+        const adj = [];
+        for (let d = 0; d < DIRS.length; d++) {
+          const nx = blk.curX + DIRS[d][0];
+          const ny = blk.curY + DIRS[d][1];
+          if (inBounds(nx, ny) && blk.eaten[idxOf(nx, ny)] === 0) {
+            adj.push({ x: nx, y: ny, d });
+          }
+        }
+
+        if (adj.length > 0) {
+          const forward = adj.find((a) => a.d === blk.lastDir);
+          if (forward && Math.random() < 0.5) {
+            blk.lastDir = forward.d;
+            return { x: forward.x, y: forward.y };
+          }
+          const choice = adj[Math.floor(Math.random() * adj.length)];
+          blk.lastDir = choice.d;
+          return { x: choice.x, y: choice.y };
+        }
+
+        // Nearest uneaten fallback so it never stalls
+        let bestDist = Infinity;
+        let bestX = -1;
+        let bestY = -1;
+        for (let y = 0; y < ROWS; y++) {
+          const rowOffset = y * COLS;
+          for (let x = 0; x < COLS; x++) {
+            if (blk.eaten[rowOffset + x] === 0) {
+              const dx = x - blk.curX;
+              const dy = y - blk.curY;
+              const dist = dx * dx + dy * dy;
+              if (dist < bestDist) {
+                bestDist = dist;
+                bestX = x;
+                bestY = y;
+                if (dist <= 2) break;
+              }
+            }
+          }
+          if (bestDist <= 2) break;
+        }
+
+        if (bestX === -1) return null;
+        return { x: bestX, y: bestY };
+      }
+
+      /* =================================================================
+         CONSUME EXACTLY 1 CELL
+         ================================================================= */
+      function eatOneCell() {
+        const blk = blocks[activeTemplateIdx];
+        if (blk.eatenCount >= TOTAL_CELLS) return;
+
+        if (blk.eatenCount > 0 || blk.eaten[idxOf(blk.curX, blk.curY)] === 1) {
+          const next = pickNextCell(blk);
+          if (!next) return;
+          blk.curX = next.x;
+          blk.curY = next.y;
+        }
+
+        const index = idxOf(blk.curX, blk.curY);
+        if (blk.eaten[index] === 0) {
+          blk.eaten[index] = 1;
+          blk.eatenCount += 1;
+          drawEatenCellToMask(blk.curX, blk.curY);
+
+          colorStep += 0.045;
+          trail.push({
+            x: blk.curX,
+            y: blk.curY,
+            colorT: colorStep,
+            life: 1
+          });
+          if (trail.length > TRAIL_MAX_LEN) {
+            trail.shift();
+          }
+        }
+
+        if (blk.eatenCount >= TOTAL_CELLS) {
+          finishHour();
+        }
+      }
+
+      /* =================================================================
+         RENDER LOOP (CLEAN MATTE CARVING + VIBRANT FADING NEON TRAIL)
+         ================================================================= */
+      function renderFrame() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // 1. Permanently eaten dark matte space
+        ctx.drawImage(maskCanvas, 0, 0);
+
+        // 2. Vibrant multi-color glowing snake trail (NO snake head)
+        if (trail.length > 0) {
+          const cw = canvas.width / COLS;
+          const ch = canvas.height / ROWS;
+          ctx.save();
+          for (let i = 0; i < trail.length; i++) {
+            const seg = trail[i];
+            const positionFade = (i + 1) / trail.length;
+            const alpha = Math.pow(positionFade, 1.35) * seg.life;
+            if (alpha <= 0.02) continue;
+
+            const [r, g, b] = sampleTrailColor(seg.colorT);
+            ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${(alpha * 0.92).toFixed(3)})`;
+            ctx.shadowColor = `rgba(${r}, ${g}, ${b}, ${(alpha * 0.95).toFixed(3)})`;
+            ctx.shadowBlur = i >= trail.length - 4 ? Math.max(10, cw * 2.1) : Math.max(4, cw * 0.9);
+            ctx.fillRect(seg.x * cw - 0.25, seg.y * ch - 0.25, cw + 0.5, ch + 0.5);
+          }
+          ctx.restore();
+        }
+      }
+
+      function updateUI() {
+        const blk = blocks[activeTemplateIdx];
+        const remainingCells = Math.max(0, TOTAL_CELLS - blk.eatenCount);
+        const mins = Math.floor(remainingCells / 60);
+        const secs = remainingCells % 60;
+        countdownDisplay.textContent = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+        countdownDisplay.classList.toggle("running", isRunning);
+
+        const pct = ((blk.eatenCount / TOTAL_CELLS) * 100).toFixed(1);
+        cellsMeta.textContent = `${remainingCells.toLocaleString()} left · ${pct}% eaten`;
+
+        // Total 8-hour day progress
+        let totalEaten = 0;
+        for (let i = 0; i < blocks.length; i++) totalEaten += blocks[i].eatenCount;
+        const dayTotal = TOTAL_CELLS * blocks.length;
+        const dayPct = ((totalEaten / dayTotal) * 100).toFixed(1);
+        dayProgressLabel.textContent = `DAY: ${totalEaten.toLocaleString()} / ${dayTotal.toLocaleString()} (${dayPct}%)`;
+        dayProgressFill.style.width = `${(totalEaten / dayTotal) * 100}%`;
+      }
+
+      function loop(now) {
+        if (!lastFrameTime) lastFrameTime = now;
+        const dt = Math.min(0.25, (now - lastFrameTime) / 1000);
+        lastFrameTime = now;
+
+        const fadeRate = isRunning ? (speed > 10 ? 0.55 : 0.14) : 0.06;
+        for (let i = trail.length - 1; i >= 0; i--) {
+          trail[i].life -= dt * fadeRate * (1 - (i / trail.length) * 0.5);
+          if (trail[i].life <= 0) {
+            trail.splice(i, 1);
+          }
+        }
+
+        const blk = blocks[activeTemplateIdx];
+        if (isRunning && blk.eatenCount < TOTAL_CELLS) {
+          eatAccumulator += dt * speed;
+          let ate = false;
+          let safety = 0;
+          while (eatAccumulator >= 1 && blk.eatenCount < TOTAL_CELLS && safety < 30) {
+            eatAccumulator -= 1;
+            eatOneCell();
+            ate = true;
+            safety++;
+          }
+          if (ate) {
+            updateUI();
+            saveState(false);
+          }
+        }
+
+        renderFrame();
+        rafId = requestAnimationFrame(loop);
+      }
+
+      /* =================================================================
+         CONTROLS: PLAY / PAUSE, SPEED, AUTO-ADVANCE, RESET, COMPLETION
+         ================================================================= */
+      function togglePlayPause() {
+        const blk = blocks[activeTemplateIdx];
+        if (blk.eatenCount >= TOTAL_CELLS) return;
+        isRunning = !isRunning;
+        if (isRunning) {
+          lastFrameTime = performance.now();
+          playPauseLabel.textContent = "Pause";
+          playPauseBtn.classList.add("paused-state");
+        } else {
+          playPauseLabel.textContent = "Play";
+          playPauseBtn.classList.remove("paused-state");
+          saveState(true);
+        }
+        updateUI();
+      }
+
+      function populateCompletionOverlay() {
+        const isLastHour = activeTemplateIdx >= TEMPLATES.length - 1;
+        if (isLastHour) {
+          completionTitle.textContent = "8-HOUR DAY COMPLETE";
+          completionSub.textContent = "All 8 focus blocks finished. Time to step away and recharge.";
+          nextHourBtn.textContent = "Restart Day";
+        } else {
+          const nextDisp = getBlockDisplay(activeTemplateIdx + 1);
+          completionTitle.textContent = "HOUR COMPLETE — READY FOR NEXT BLOCK";
+          completionSub.textContent = `Up next: Hour ${activeTemplateIdx + 2} — ${nextDisp.word}`;
+          nextHourBtn.textContent = `Start ${nextDisp.word} →`;
+        }
+      }
+
+      function finishHour() {
+        const blk = blocks[activeTemplateIdx];
+        blk.completed = true;
+        isRunning = false;
+        saveState(true);
+        renderTemplateBar();
+
+        playPauseLabel.textContent = "Done";
+        playPauseBtn.disabled = true;
+        playPauseBtn.classList.remove("paused-state");
+        posterFrame.classList.add("finished");
+
+        populateCompletionOverlay();
+        completionOverlay.classList.add("visible");
+        updateUI();
+
+        if (autoAdvance && activeTemplateIdx < TEMPLATES.length - 1) {
+          setTimeout(() => {
+            if (blocks[activeTemplateIdx].completed) {
+              selectTemplate(activeTemplateIdx + 1);
+              isRunning = true;
+              lastFrameTime = performance.now();
+              playPauseLabel.textContent = "Pause";
+              playPauseBtn.classList.add("paused-state");
+              updateUI();
+            }
+          }, 900);
+        }
+      }
+
+      function resetCurrentBlock() {
+        const blk = blocks[activeTemplateIdx];
+        isRunning = false;
+        blk.eaten.fill(0);
+        blk.eatenCount = 0;
+        blk.completed = false;
+        blk.curX = Math.floor(COLS * 0.25 + Math.random() * COLS * 0.5);
+        blk.curY = Math.floor(ROWS * 0.25 + Math.random() * ROWS * 0.5);
+        blk.lastDir = Math.floor(Math.random() * 4);
+
+        eatAccumulator = 0;
+        trail.length = 0;
+        maskCtx.clearRect(0, 0, maskCanvas.width, maskCanvas.height);
+
+        posterFrame.classList.remove("finished");
+        completionOverlay.classList.remove("visible");
+        playPauseBtn.disabled = false;
+        playPauseLabel.textContent = "Play";
+        playPauseBtn.classList.remove("paused-state");
+
+        renderTemplateBar();
+        updateUI();
+        renderFrame();
+        saveState(true);
+      }
+
+      function resetEntireDay() {
+        isRunning = false;
+        for (let i = 0; i < blocks.length; i++) {
+          blocks[i].eaten.fill(0);
+          blocks[i].eatenCount = 0;
+          blocks[i].completed = false;
+          blocks[i].curX = Math.floor(COLS * 0.25 + Math.random() * COLS * 0.5);
+          blocks[i].curY = Math.floor(ROWS * 0.25 + Math.random() * ROWS * 0.5);
+          blocks[i].lastDir = Math.floor(Math.random() * 4);
+        }
+        activeTemplateIdx = 0;
+        trail.length = 0;
+        eatAccumulator = 0;
+        renderTemplateBar();
+        syncPosterToActiveBlock();
+        saveState(true);
+      }
+
+      function syncAutoAdvanceButton() {
+        autoAdvanceBtn.setAttribute("aria-pressed", String(autoAdvance));
+        autoAdvanceBtn.classList.toggle("toggle-on", autoAdvance);
+        autoAdvanceBtn.textContent = autoAdvance ? "Auto-Advance: On" : "Auto-Advance: Off";
+      }
+
+      playPauseBtn.addEventListener("click", togglePlayPause);
+      headerResetBtn.addEventListener("click", resetCurrentBlock);
+      barResetBtn.addEventListener("click", resetCurrentBlock);
+      overlayResetBtn.addEventListener("click", resetCurrentBlock);
+      resetDayBtn.addEventListener("click", resetEntireDay);
+
+      autoAdvanceBtn.addEventListener("click", () => {
+        autoAdvance = !autoAdvance;
+        syncAutoAdvanceButton();
+        saveState(true);
+      });
+
+      nextHourBtn.addEventListener("click", () => {
+        if (activeTemplateIdx >= TEMPLATES.length - 1) {
+          resetEntireDay();
+        } else {
+          selectTemplate(activeTemplateIdx + 1);
+        }
+      });
+
+      speedButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          speed = Number(btn.dataset.speed) || 1;
+          speedButtons.forEach((b) => b.classList.toggle("active", b === btn));
+          saveState(true);
+        });
+      });
+
+      // Keyboard shortcut: Space to Play/Pause (when not typing in an input)
+      window.addEventListener("keydown", (e) => {
+        const tag = document.activeElement && document.activeElement.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA") return;
+        if (e.code === "Space") {
+          e.preventDefault();
+          togglePlayPause();
+        }
+      });
+
+      /* =================================================================
+         POSTER TEXT & IMAGE CUSTOMIZATION
+         ================================================================= */
+      editTextBtn.addEventListener("click", () => {
+        editorPopover.classList.toggle("open");
+      });
+
+      closeEditorBtn.addEventListener("click", () => {
+        editorPopover.classList.remove("open");
+      });
+
+      inputWord.addEventListener("input", (e) => {
+        const val = e.target.value.trim().toUpperCase() || TEMPLATES[activeTemplateIdx].word;
+        blocks[activeTemplateIdx].customWord = val;
+        posterWord.textContent = val;
+        posterArt.classList.remove("has-custom-image");
+        renderTemplateBar();
+        saveState(true);
+      });
+
+      inputPos.addEventListener("input", (e) => {
+        const val = e.target.value.trim().toUpperCase();
+        blocks[activeTemplateIdx].customPos = val;
+        posterPos.textContent = val;
+        posterArt.classList.remove("has-custom-image");
+        saveState(true);
+      });
+
+      inputDef.addEventListener("input", (e) => {
+        const val = e.target.value;
+        blocks[activeTemplateIdx].customDef = val;
+        posterDef.textContent = val;
+        posterArt.classList.remove("has-custom-image");
+        saveState(true);
+      });
+
+      uploadImgBtn.addEventListener("click", () => imageUploadInput.click());
+      imageUploadInput.addEventListener("change", (event) => {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const dataUrl = e.target.result;
+          blocks[activeTemplateIdx].customImage = dataUrl;
+          posterBgImg.src = dataUrl;
+          posterArt.classList.add("has-custom-image");
+          clearImgBtn.style.display = "inline-block";
+          saveState(true);
+        };
+        reader.readAsDataURL(file);
+      });
+
+      clearImgBtn.addEventListener("click", () => {
+        blocks[activeTemplateIdx].customImage = null;
+        posterBgImg.removeAttribute("src");
+        posterArt.classList.remove("has-custom-image");
+        clearImgBtn.style.display = "none";
+        imageUploadInput.value = "";
+        saveState(true);
+      });
+
+      /* =================================================================
+         INIT
+         ================================================================= */
+      window.addEventListener("resize", resizeCanvas);
+      window.addEventListener("DOMContentLoaded", () => {
+        loadState();
+        speedButtons.forEach((b) => b.classList.toggle("active", Number(b.dataset.speed) === speed));
+        syncAutoAdvanceButton();
+        renderTemplateBar();
+        resizeCanvas();
+        syncPosterToActiveBlock();
+        if (!rafId) rafId = requestAnimationFrame(loop);
+      });
+    })();
+  </script>
+</body>
+</html>

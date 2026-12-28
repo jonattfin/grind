@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FocusTemplate } from "./focus-config";
 
 type PosterProps = {
@@ -8,7 +8,12 @@ type PosterProps = {
   word: string;
   pos: string;
   def: string;
+  quote: string;
   eatenCount: number;
+  remainingCells: number;
+  breakRemaining: number;
+  mode: "work" | "break";
+  isRunning: boolean;
   completed: boolean;
   activeIndex: number;
 };
@@ -35,10 +40,12 @@ type TrailSegment = {
   y: number;
 };
 
-export function Poster({ template, word, pos, def, eatenCount, completed, activeIndex }: PosterProps) {
+export function Poster({ template, word, pos, def, quote, eatenCount, remainingCells, breakRemaining, mode, isRunning, completed, activeIndex }: PosterProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [symbolColors, setSymbolColors] = useState(["#00e676", "#29b6f6", "#ff40b5", "#ffb300"]);
+  const [highlightedLetter, setHighlightedLetter] = useState(0);
   const blockRef = useRef<SnakeBlock[]>(
-    Array.from({ length: 8 }, () => ({
+    Array.from({ length: 16 }, () => ({
       grid: new Uint8Array(TOTAL_CELLS),
       eatenCount: 0,
       curX: Math.floor(COLS / 2),
@@ -48,6 +55,40 @@ export function Poster({ template, word, pos, def, eatenCount, completed, active
   );
   const trailRef = useRef<TrailSegment[]>([]);
   const frameRef = useRef<number>(0);
+
+  useEffect(() => {
+    const palette = [
+      "#00e676",
+      "#29b6f6",
+      "#ffb300",
+      "#ff40b5",
+      "#00d4c7",
+      "#ff4b3e",
+      "#9c7cff",
+      "#f5f6f8",
+    ];
+
+    const randomizeColors = () => {
+      const shuffled = [...palette];
+      for (let index = shuffled.length - 1; index > 0; index--) {
+        const swapIndex = Math.floor(Math.random() * (index + 1));
+        [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+      }
+      setSymbolColors(shuffled.slice(0, 4));
+    };
+
+    randomizeColors();
+    const intervalId = window.setInterval(randomizeColors, 1000);
+    return () => window.clearInterval(intervalId);
+  }, []);
+
+  useEffect(() => {
+    setHighlightedLetter(0);
+    const intervalId = window.setInterval(() => {
+      setHighlightedLetter((current) => (current + 1) % word.length);
+    }, 1000);
+    return () => window.clearInterval(intervalId);
+  }, [word]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -245,18 +286,38 @@ export function Poster({ template, word, pos, def, eatenCount, completed, active
         <canvas ref={canvasRef} id="eaterCanvas" />
       </section>
       <section className="focus-copy" aria-label="Current focus">
-        <div className="focus-card" style={{ borderColor: template.accent }}>
+        <div className="focus-card">
+          <div className={`theme-countdown ${isRunning ? "running" : ""}`} aria-label="Theme time remaining">
+            {mode === "break" ? "Break · " : ""}
+            {String(Math.floor((mode === "break" ? breakRemaining : remainingCells) / 60)).padStart(2, "0")}:
+            {String((mode === "break" ? breakRemaining : remainingCells) % 60).padStart(2, "0")}
+          </div>
           <div className="poster-rule" />
-          <div className="poster-word">{word}</div>
+          <div className="poster-word" aria-label={word}>
+            {Array.from(word).map((letter, index) => (
+              <span
+                key={`${letter}-${index}`}
+                className={index === highlightedLetter ? "poster-word-letter highlighted" : "poster-word-letter"}
+                aria-hidden="true"
+              >
+                {letter}
+              </span>
+            ))}
+          </div>
           <div className="poster-pos">{pos}</div>
           <div className="poster-bottom-nodes" aria-hidden="true">
-            <span className="ps-node tri">△</span>
-            <span className="ps-node cir">○</span>
-            <span className="ps-node cro">×</span>
-            <span className="ps-node squ">□</span>
+            <span className="ps-node tri" style={{ color: symbolColors[0] }}>△</span>
+            <span className="ps-node cir" style={{ color: symbolColors[1] }}>○</span>
+            <span className="ps-node cro" style={{ color: symbolColors[2] }}>×</span>
+            <span className="ps-node squ" style={{ color: symbolColors[3] }}>□</span>
           </div>
         </div>
         <div className="focus-message">{def}</div>
+        <blockquote
+          className="theme-quote"
+        >
+          “{quote}”
+        </blockquote>
       </section>
     </main>
   );

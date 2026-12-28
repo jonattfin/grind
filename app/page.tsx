@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { ActionBar } from "./components/action-bar";
-import { Flowchart } from "./components/flowchart";
 import { FOCUS_TEMPLATES } from "./components/focus-config";
 import { HeaderBar } from "./components/header-bar";
 import { Poster } from "./components/poster";
@@ -10,14 +9,18 @@ import { Poster } from "./components/poster";
 export default function Home() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isRunning, setIsRunning] = useState(false);
-  const [autoAdvance, setAutoAdvance] = useState(false);
-  const [remaining, setRemaining] = useState<number[]>(() => Array(8).fill(3000));
-  const [completed, setCompleted] = useState<boolean[]>(() => Array(8).fill(false));
+  const [mode, setMode] = useState<"work" | "break">("work");
+  const [breakRemaining, setBreakRemaining] = useState(600);
+  const themeCount = FOCUS_TEMPLATES.length;
+  const [remaining, setRemaining] = useState<number[]>(() => Array(themeCount).fill(3000));
+  const [completed, setCompleted] = useState<boolean[]>(() => Array(themeCount).fill(false));
 
   const template = FOCUS_TEMPLATES[activeIndex];
   const word = template.word;
   const pos = template.pos;
   const def = template.def;
+  const quote = template.quote;
+  const totalThemeSeconds = themeCount * 3000;
 
   useEffect(() => {
     document.documentElement.style.setProperty("--phase-accent", template.accent);
@@ -40,18 +43,34 @@ export default function Home() {
       eatAccumulator -= eaten;
 
       if (eaten > 0) {
-      setRemaining((current) => {
-        const next = [...current];
-          next[activeIndex] = Math.max(0, next[activeIndex] - eaten);
-        if (next[activeIndex] === 0) {
-          setCompleted((done) => done.map((value, index) => index === activeIndex ? true : value));
-          setIsRunning(false);
-          if (autoAdvance && activeIndex < 7) {
-            window.setTimeout(() => setActiveIndex((index) => index + 1), 0);
-          }
+        if (mode === "work") {
+          setRemaining((current) => {
+            const next = [...current];
+            next[activeIndex] = Math.max(0, next[activeIndex] - eaten);
+            if (next[activeIndex] === 0) {
+              setCompleted((done) => done.map((value, index) => index === activeIndex ? true : value));
+              if (activeIndex < themeCount - 1) {
+                setBreakRemaining(600);
+                setMode("break");
+                setIsRunning(true);
+              } else {
+                setIsRunning(false);
+              }
+            }
+            return next;
+          });
+        } else {
+          setBreakRemaining((current) => {
+            const next = Math.max(0, current - eaten);
+            if (next === 0) {
+              setActiveIndex((index) => (index + 1) % themeCount);
+              setMode("work");
+              setBreakRemaining(600);
+              setIsRunning(false);
+            }
+            return next;
+          });
         }
-        return next;
-      });
       }
 
       frameId = window.requestAnimationFrame(tick);
@@ -59,39 +78,38 @@ export default function Home() {
 
     frameId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(frameId);
-  }, [isRunning, activeIndex, autoAdvance]);
-
-  const selectBlock = (index: number) => {
-    setActiveIndex(index);
-    setIsRunning(false);
-  };
+  }, [isRunning, activeIndex, mode, themeCount]);
 
   const resetBlock = () => {
-    setRemaining((current) => current.map((value, index) => index === activeIndex ? 3000 : value));
-    setCompleted((current) => current.map((value, index) => index === activeIndex ? false : value));
+    if (mode === "break") {
+      setBreakRemaining(600);
+    } else {
+      setRemaining((current) => current.map((value, index) => index === activeIndex ? 3000 : value));
+      setCompleted((current) => current.map((value, index) => index === activeIndex ? false : value));
+    }
     setIsRunning(false);
   };
 
-  const resetDay = () => {
-    setRemaining(Array(8).fill(3000));
-    setCompleted(Array(8).fill(false));
+  const nextBlock = () => {
+    if (mode !== "work") return;
+    setCompleted((current) => current.map((value, index) => index === activeIndex ? true : value));
+    setRemaining((current) => current.map((value, index) => index === activeIndex ? 3000 : value));
+    setActiveIndex((index) => (index + 1) % themeCount);
     setIsRunning(false);
   };
 
   const totalRemaining = remaining.reduce((sum, value) => sum + value, 0);
-  const dayProgress = ((24000 - totalRemaining) / 24000) * 100;
+  const dayProgress = ((totalThemeSeconds - totalRemaining) / totalThemeSeconds) * 100;
 
   return (
     <div className="app-shell">
       <div className="main-column">
         <HeaderBar
           activeIndex={activeIndex}
-          autoAdvance={autoAdvance}
-          onAutoAdvance={() => setAutoAdvance((value) => !value)}
-          onResetDay={resetDay}
+          mode={mode}
         />
         <div className="day-progress-wrap">
-          <span className="day-progress-label">DAY: {24000 - totalRemaining} / 24,000 ({dayProgress.toFixed(1)}%)</span>
+          <span className="day-progress-label">CYCLE: {totalThemeSeconds - totalRemaining} / {totalThemeSeconds} ({dayProgress.toFixed(1)}%)</span>
           <div className="day-progress-track"><div className="day-progress-fill" style={{ width: `${dayProgress}%` }} /></div>
         </div>
         <Poster
@@ -99,23 +117,23 @@ export default function Home() {
           word={word}
           pos={pos}
           def={def}
+          quote={quote}
           eatenCount={3000 - remaining[activeIndex]}
+          remainingCells={remaining[activeIndex]}
+          breakRemaining={breakRemaining}
+          mode={mode}
+          isRunning={isRunning}
           completed={completed[activeIndex]}
           activeIndex={activeIndex}
         />
         <ActionBar
-          remainingCells={remaining[activeIndex]}
           isRunning={isRunning}
+          mode={mode}
           onToggle={() => setIsRunning((value) => !value)}
           onReset={resetBlock}
+          onNext={nextBlock}
         />
       </div>
-      <Flowchart
-        templates={FOCUS_TEMPLATES}
-        activeIndex={activeIndex}
-        completed={completed}
-        onSelect={selectBlock}
-      />
     </div>
   );
 }

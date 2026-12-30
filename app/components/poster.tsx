@@ -290,7 +290,6 @@ export function Poster({ word, pos, def, quote, accent, accentRgb, eatenCount, r
         {(() => {
           const totalSeconds = mode === "break" ? 600 : 3000;
           const remainingSeconds = mode === "break" ? breakRemaining : remainingCells;
-          const elapsedFraction = Math.max(0, Math.min(1, (totalSeconds - remainingSeconds) / totalSeconds));
           return (
         <div
           className={`pomodoro-watch ${isRunning ? "running" : ""}`}

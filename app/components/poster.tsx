@@ -131,24 +131,51 @@ export function Poster({ word, pos, def, quote, accent, accentRgb, eatenCount, r
         return { x: choice.x, y: choice.y };
       }
 
-      let bestDistance = Infinity;
-      let bestX = -1;
-      let bestY = -1;
-      for (let y = 0; y < ROWS; y++) {
-        for (let x = 0; x < COLS; x++) {
-          if (block.grid[idxOf(x, y)] === 0) {
-            const dx = x - block.curX;
-            const dy = y - block.curY;
-            const distance = dx * dx + dy * dy;
-            if (distance < bestDistance) {
-              bestDistance = distance;
-              bestX = x;
-              bestY = y;
-            }
+      const startIndex = idxOf(block.curX, block.curY);
+      const queue = new Int32Array(TOTAL_CELLS);
+      const parent = new Int32Array(TOTAL_CELLS);
+      parent.fill(-1);
+      parent[startIndex] = startIndex;
+      let queueStart = 0;
+      let queueEnd = 1;
+      queue[0] = startIndex;
+      let targetIndex = -1;
+
+      while (queueStart < queueEnd && targetIndex < 0) {
+        const currentIndex = queue[queueStart++];
+        const currentX = currentIndex % COLS;
+        const currentY = Math.floor(currentIndex / COLS);
+
+        for (let d = 0; d < DIRS.length; d++) {
+          const nx = currentX + DIRS[d][0];
+          const ny = currentY + DIRS[d][1];
+          if (!inBounds(nx, ny)) continue;
+
+          const nextIndex = idxOf(nx, ny);
+          if (parent[nextIndex] >= 0) continue;
+          parent[nextIndex] = currentIndex;
+
+          if (block.grid[nextIndex] === 0) {
+            targetIndex = nextIndex;
+            break;
           }
+          queue[queueEnd++] = nextIndex;
         }
       }
-      return bestX >= 0 ? { x: bestX, y: bestY } : null;
+
+      if (targetIndex < 0) return null;
+
+      let stepIndex = targetIndex;
+      while (parent[stepIndex] !== startIndex && parent[stepIndex] >= 0) {
+        stepIndex = parent[stepIndex];
+      }
+
+      const nextX = stepIndex % COLS;
+      const nextY = Math.floor(stepIndex / COLS);
+      const dx = nextX - block.curX;
+      const dy = nextY - block.curY;
+      block.lastDir = dx > 0 ? 1 : dx < 0 ? 3 : dy > 0 ? 2 : 0;
+      return { x: nextX, y: nextY };
     };
 
     const block = blockRef.current[activeIndex];

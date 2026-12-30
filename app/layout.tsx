@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "GRIND — Autonomous Founder Focus Timer",
-  description: "An autonomous founder theme timer and workday progress tracker.",
+  title: "Parallel Focus — AI-Native Engineering Timer",
+  description: "An engineering focus timer for framing, designing, prompting, building, testing, reviewing, shipping, and learning.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

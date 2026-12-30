@@ -1,131 +1,118 @@
 "use client";
 
+import Link from "next/link";
+import type { CSSProperties } from "react";
 import { useEffect, useState } from "react";
-import { ActionBar } from "./components/action-bar";
 import { FOCUS_TEMPLATES } from "./components/focus-config";
-import { Poster } from "./components/poster";
+import { Flowchart } from "./components/flowchart";
+import { ThemeToggle } from "./components/theme-toggle";
 
-export default function Home() {
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [isRunning, setIsRunning] = useState(false);
-  const [mode, setMode] = useState<"work" | "break">("work");
-  const [breakRemaining, setBreakRemaining] = useState(600);
-  const themeCount = FOCUS_TEMPLATES.length;
-  const [remaining, setRemaining] = useState<number[]>(() => Array(themeCount).fill(3000));
-  const [completed, setCompleted] = useState<boolean[]>(() => Array(themeCount).fill(false));
+const THEME_KEY = "grind-selected-theme";
 
-  const template = FOCUS_TEMPLATES[activeIndex];
-  const word = template.word;
-  const pos = template.pos;
-  const def = template.def;
-  const quote = template.quote;
-  const totalThemeSeconds = themeCount * 3000;
+export default function HomePage() {
+  const [selectedTheme, setSelectedTheme] = useState(0);
 
   useEffect(() => {
-    document.documentElement.style.setProperty("--phase-accent", template.accent);
-    document.documentElement.style.setProperty("--phase-accent-dark", template.accentDark);
-    document.documentElement.style.setProperty("--phase-accent-rgb", template.accentRgb);
-  }, [template]);
-
-  useEffect(() => {
-    if (!isRunning) return;
-    let frameId = 0;
-    let previousTime = performance.now();
-    let eatAccumulator = 0;
-
-    const tick = (now: number) => {
-      const elapsed = Math.min(0.25, (now - previousTime) / 1000);
-      previousTime = now;
-      eatAccumulator += elapsed;
-
-      const eaten = Math.floor(eatAccumulator);
-      eatAccumulator -= eaten;
-
-      if (eaten > 0) {
-        if (mode === "work") {
-          setRemaining((current) => {
-            const next = [...current];
-            next[activeIndex] = Math.max(0, next[activeIndex] - eaten);
-            if (next[activeIndex] === 0) {
-              setCompleted((done) => done.map((value, index) => index === activeIndex ? true : value));
-              if (activeIndex < themeCount - 1) {
-                setBreakRemaining(600);
-                setMode("break");
-                setIsRunning(true);
-              } else {
-                setIsRunning(false);
-              }
-            }
-            return next;
-          });
-        } else {
-          setBreakRemaining((current) => {
-            const next = Math.max(0, current - eaten);
-            if (next === 0) {
-              setActiveIndex((index) => (index + 1) % themeCount);
-              setMode("work");
-              setBreakRemaining(600);
-              setIsRunning(false);
-            }
-            return next;
-          });
-        }
+    const frameId = window.requestAnimationFrame(() => {
+      const saved = Number(window.localStorage.getItem(THEME_KEY));
+      if (Number.isInteger(saved) && saved >= 0 && saved < FOCUS_TEMPLATES.length) {
+        setSelectedTheme(saved);
       }
-
-      frameId = window.requestAnimationFrame(tick);
-    };
-
-    frameId = window.requestAnimationFrame(tick);
+    });
     return () => window.cancelAnimationFrame(frameId);
-  }, [isRunning, activeIndex, mode, themeCount]);
+  }, []);
 
-  const resetBlock = () => {
-    if (mode === "break") {
-      setBreakRemaining(600);
-    } else {
-      setRemaining((current) => current.map((value, index) => index === activeIndex ? 3000 : value));
-      setCompleted((current) => current.map((value, index) => index === activeIndex ? false : value));
-    }
-    setIsRunning(false);
+  const selectTheme = (index: number) => {
+    setSelectedTheme(index);
+    window.localStorage.setItem(THEME_KEY, String(index));
   };
 
-  const nextBlock = () => {
-    if (mode !== "work") return;
-    setCompleted((current) => current.map((value, index) => index === activeIndex ? true : value));
-    setRemaining((current) => current.map((value, index) => index === activeIndex ? 3000 : value));
-    setActiveIndex((index) => (index + 1) % themeCount);
-    setIsRunning(false);
-  };
-
-  const totalRemaining = remaining.reduce((sum, value) => sum + value, 0);
-  const dayProgress = ((totalThemeSeconds - totalRemaining) / totalThemeSeconds) * 100;
+  const selected = FOCUS_TEMPLATES[selectedTheme];
+  const themeProgress = ((selectedTheme + 1) / FOCUS_TEMPLATES.length) * 100;
 
   return (
-    <div className="app-shell">
-      <div className="main-column">
-        <Poster
-          word={word}
-          pos={pos}
-          def={def}
-          quote={quote}
-          accent={template.accent}
-          accentRgb={template.accentRgb}
-          eatenCount={3000 - remaining[activeIndex]}
-          remainingCells={remaining[activeIndex]}
-          breakRemaining={breakRemaining}
-          mode={mode}
-          isRunning={isRunning}
-          completed={completed[activeIndex]}
-          activeIndex={activeIndex}
-        />
-        <ActionBar
-          isRunning={isRunning}
-          mode={mode}
-          onToggle={() => setIsRunning((value) => !value)}
-          onReset={resetBlock}
-          onNext={nextBlock}
-        />
+    <main className="home-page" style={{
+      "--home-accent": selected.accent,
+      "--home-accent-rgb": selected.accentRgb,
+    } as CSSProperties}>
+      <nav className="home-nav" aria-label="Main navigation">
+        <Link className="focus-mark" href="/" aria-label="Parallel Focus home">
+          <span className="focus-wordmark"><strong>Para<span>ll</span>el</strong> <b>Focus</b></span>
+        </Link>
+        <div className="home-menu">
+          <a href="#about">About</a>
+          <a href="#themes">Themes</a>
+          <ThemeToggle />
+          <Link href={`/app?theme=${encodeURIComponent(selected.word)}`}>Open app</Link>
+        </div>
+      </nav>
+
+      <div className="home-mission-bar" aria-label="Selected focus mission">
+        <div>
+          <span>Current mission</span>
+          <strong>{selected.word}</strong>
+        </div>
+        <div className="home-mission-progress">
+          <span>{selectedTheme + 1} / {FOCUS_TEMPLATES.length}</span>
+          <div>
+            <i style={{ width: `${themeProgress}%` }} />
+          </div>
+        </div>
       </div>
-    </div>
+
+      <section className="home-hero" id="about">
+        <div className="home-copy">
+          <span className="home-kicker">AI-native software engineering</span>
+          <h1>One mission.<br />One clear block.</h1>
+          <p>
+            Parallel Focus turns an engineering day into eight intentional cycles.
+            Frame the work, steer AI agents, verify outcomes, and ship with confidence.
+          </p>
+          <Link className="home-launch" href={`/app?theme=${encodeURIComponent(selected.word)}`}>
+            Start focusing
+            <span aria-hidden="true">→</span>
+          </Link>
+        </div>
+
+        <div className="home-preview" aria-label={`Selected theme: ${selected.word}`}>
+          <span className="home-preview-label">Selected theme</span>
+          <strong>{selected.word}</strong>
+          <span>{selected.def}</span>
+        </div>
+      </section>
+
+      <section className="energy-section" aria-labelledby="workflow-title">
+        <div className="energy-heading">
+          <div>
+            <span className="energy-eyebrow">Parallel engineering loop</span>
+            <h2 id="workflow-title">Many problems, working together</h2>
+          </div>
+          <span className="energy-note">Human direction · AI execution</span>
+        </div>
+        <Flowchart
+          templates={FOCUS_TEMPLATES}
+          activeIndex={selectedTheme}
+          onSelect={selectTheme}
+        />
+      </section>
+
+      <footer className="home-footer" id="support">
+        <p>
+          Built for students, creators, professionals, makers, and anyone protecting their attention.
+          If Parallel Focus helps you do meaningful work,
+          you can support the work.
+        </p>
+        <a
+          className="coffee-link"
+          href="https://www.buymeacoffee.com/"
+          target="_blank"
+          rel="noreferrer"
+          aria-label="Buy me a coffee"
+        >
+          <span aria-hidden="true">☕</span>
+          Buy me a coffee
+        </a>
+      </footer>
+    </main>
   );
 }

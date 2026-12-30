@@ -5,7 +5,6 @@ import type { CSSProperties } from "react";
 import { useEffect, useState } from "react";
 import { FOCUS_TEMPLATES } from "./components/focus-config";
 import { Flowchart } from "./components/flowchart";
-import { ThemeToggle } from "./components/theme-toggle";
 
 const THEME_KEY = "grind-selected-theme";
 
@@ -42,7 +41,6 @@ export default function HomePage() {
         <div className="home-menu">
           <a href="#about">About</a>
           <a href="#themes">Themes</a>
-          <ThemeToggle />
           <Link href={`/app?theme=${encodeURIComponent(selected.word)}`}>Open app</Link>
         </div>
       </nav>

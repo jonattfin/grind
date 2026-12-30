@@ -10,11 +10,8 @@ type PosterProps = {
   accent: string;
   accentRgb: string;
   eatenCount: number;
-  remainingCells: number;
-  breakRemaining: number;
-  mode: "work" | "break";
+  elapsedSeconds: number;
   isRunning: boolean;
-  completed: boolean;
   activeIndex: number;
 };
 
@@ -40,7 +37,7 @@ type TrailSegment = {
   y: number;
 };
 
-export function Poster({ word, pos, def, quote, accent, accentRgb, eatenCount, remainingCells, breakRemaining, mode, isRunning, completed, activeIndex }: PosterProps) {
+export function Poster({ word, pos, def, quote, accent, accentRgb, eatenCount, elapsedSeconds, isRunning, activeIndex }: PosterProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [highlightedLetter, setHighlightedLetter] = useState(0);
   const blockRef = useRef<SnakeBlock[]>(
@@ -276,7 +273,7 @@ export function Poster({ word, pos, def, quote, accent, accentRgb, eatenCount, r
   }, [accent, accentRgb, activeIndex, eatenCount]);
 
   return (
-    <main className={`hero-stage ${completed ? "finished" : ""}`}>
+    <main className="hero-stage">
       <section
         className="snake-photo"
         aria-label="Focus photo"
@@ -286,15 +283,18 @@ export function Poster({ word, pos, def, quote, accent, accentRgb, eatenCount, r
         <span className="star-glow star-glow-c" aria-hidden="true" />
         <canvas ref={canvasRef} id="eaterCanvas" />
       </section>
-      <section className="focus-copy" aria-label="Current focus">
-        {(() => {
-          const totalSeconds = mode === "break" ? 600 : 3000;
-          const remainingSeconds = mode === "break" ? breakRemaining : remainingCells;
+      {(() => {
+          const hours = Math.floor(elapsedSeconds / 3600);
+          const minutes = Math.floor((elapsedSeconds % 3600) / 60);
+          const seconds = elapsedSeconds % 60;
+          const stopwatchTime = hours > 0
+            ? `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`
+            : `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
           return (
         <div
           className={`pomodoro-watch ${isRunning ? "running" : ""}`}
           role="timer"
-          aria-label={`${mode === "break" ? "Break" : "Theme"} time remaining: ${String(Math.floor(remainingSeconds / 60)).padStart(2, "0")}:${String(remainingSeconds % 60).padStart(2, "0")}`}
+          aria-label={`Elapsed stopwatch time: ${stopwatchTime}`}
         >
           <div className="pomodoro-face">
             <svg className="pomodoro-ring" viewBox="0 0 120 120" aria-hidden="true">
@@ -304,22 +304,20 @@ export function Poster({ word, pos, def, quote, accent, accentRgb, eatenCount, r
                 cx="60"
                 cy="60"
                 r="54"
-                style={{
-                  strokeDashoffset: 339.292 * (remainingSeconds / totalSeconds),
-                }}
+                style={{ strokeDashoffset: 0 }}
               />
             </svg>
             <div className="pomodoro-content">
-              <span className="pomodoro-label">{mode === "break" ? "Break" : "Pomodoro"}</span>
+              <span className="pomodoro-label">Stopwatch</span>
               <span className="pomodoro-time">
-                {String(Math.floor(remainingSeconds / 60)).padStart(2, "0")}:
-                {String(remainingSeconds % 60).padStart(2, "0")}
+                {stopwatchTime}
               </span>
             </div>
           </div>
         </div>
           );
         })()}
+      <section className="focus-copy" aria-label="Current focus">
         <div className="poster-word" aria-label={word}>
           {Array.from(word).map((letter, index) => (
             <span

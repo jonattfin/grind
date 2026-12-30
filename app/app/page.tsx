@@ -1,21 +1,15 @@
 "use client";
 
-import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { ActionBar } from "../components/action-bar";
 import { FOCUS_TEMPLATES } from "../components/focus-config";
 import { Poster } from "../components/poster";
 import { StatsScreen } from "../components/stats-screen";
-import { ThemeToggle } from "../components/theme-toggle";
 
-type PomodoroRecord = {
-  completedAt: string;
-};
-
-const HISTORY_KEY = "grind-pomodoro-history";
 const THEME_KEY = "grind-selected-theme";
+const THEME_TIME_KEY = "grind-theme-elapsed";
 
 function resolveInitialTheme(value: string | null): number {
   if (value) {
@@ -33,14 +27,21 @@ function resolveInitialTheme(value: string | null): number {
   return 0;
 }
 
-function loadHistory(): PomodoroRecord[] {
-  if (typeof window === "undefined") return [];
+function loadThemeElapsed(themeCount: number): number[] {
+  if (typeof window === "undefined") return Array(themeCount).fill(0);
   try {
-    const saved = window.localStorage.getItem(HISTORY_KEY);
-    return saved ? JSON.parse(saved) as PomodoroRecord[] : [];
+    const saved = JSON.parse(window.localStorage.getItem(THEME_TIME_KEY) ?? "[]") as unknown;
+    if (Array.isArray(saved)) {
+      return Array.from({ length: themeCount }, (_, index) =>
+        typeof saved[index] === "number" && Number.isFinite(saved[index])
+          ? Math.max(0, saved[index])
+          : 0
+      );
+    }
   } catch {
-    return [];
+    // Theme totals still work for the current session if storage is unavailable.
   }
+  return Array(themeCount).fill(0);
 }
 
 function playPauseCue() {
@@ -75,15 +76,13 @@ function playPauseCue() {
 function AppTimer({ initialTheme }: { initialTheme: number }) {
   const [activeIndex, setActiveIndex] = useState(initialTheme);
   const [isRunning, setIsRunning] = useState(false);
-  const [mode, setMode] = useState<"work" | "break">("work");
-  const [breakRemaining, setBreakRemaining] = useState(600);
   const [showStats, setShowStats] = useState(false);
-  const [history, setHistory] = useState<PomodoroRecord[]>(loadHistory);
   const [windActive, setWindActive] = useState(false);
   const previousRunningRef = useRef(false);
   const themeCount = FOCUS_TEMPLATES.length;
-  const [remaining, setRemaining] = useState<number[]>(() => Array(themeCount).fill(3000));
-  const [completed, setCompleted] = useState<boolean[]>(() => Array(themeCount).fill(false));
+  const [elapsed, setElapsed] = useState<number[]>(() => loadThemeElapsed(themeCount));
+  const [activeElapsed, setActiveElapsed] = useState<number[]>(() => Array(themeCount).fill(0));
+  const [started, setStarted] = useState<boolean[]>(() => Array(themeCount).fill(false));
 
   useEffect(() => {
     window.localStorage.setItem(THEME_KEY, String(initialTheme));
@@ -101,18 +100,6 @@ function AppTimer({ initialTheme }: { initialTheme: number }) {
     }
     previousRunningRef.current = isRunning;
   }, [isRunning]);
-
-  const recordPomodoro = useCallback(() => {
-    setHistory((current) => {
-      const next = [...current, { completedAt: new Date().toISOString() }];
-      try {
-        window.localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
-      } catch {
-        // Statistics still work for the current session if storage is unavailable.
-      }
-      return next;
-    });
-  }, []);
 
   useEffect(() => {
     document.documentElement.style.setProperty("--phase-accent", template.accent);
@@ -134,35 +121,20 @@ function AppTimer({ initialTheme }: { initialTheme: number }) {
       eatAccumulator -= eaten;
 
       if (eaten > 0) {
-        if (mode === "work") {
-          setRemaining((current) => {
-            const next = [...current];
-            next[activeIndex] = Math.max(0, next[activeIndex] - eaten);
-            if (next[activeIndex] === 0) {
-              setCompleted((done) => done.map((value, index) => index === activeIndex ? true : value));
-              recordPomodoro();
-              if (activeIndex < themeCount - 1) {
-                setBreakRemaining(600);
-                setMode("break");
-                setIsRunning(true);
-              } else {
-                setIsRunning(false);
-              }
-            }
-            return next;
-          });
-        } else {
-          setBreakRemaining((current) => {
-            const next = Math.max(0, current - eaten);
-            if (next === 0) {
-              setActiveIndex((index) => (index + 1) % themeCount);
-              setMode("work");
-              setBreakRemaining(600);
-              setIsRunning(false);
-            }
-            return next;
-          });
-        }
+        setElapsed((current) => {
+          const next = current.map((value, index) =>
+            index === activeIndex ? value + eaten : value
+          );
+          try {
+            window.localStorage.setItem(THEME_TIME_KEY, JSON.stringify(next));
+          } catch {
+            // Theme totals still work for the current session if storage is unavailable.
+          }
+          return next;
+        });
+        setActiveElapsed((current) => current.map((value, index) =>
+          index === activeIndex ? value + eaten : value
+        ));
       }
 
       frameId = window.requestAnimationFrame(tick);
@@ -170,53 +142,37 @@ function AppTimer({ initialTheme }: { initialTheme: number }) {
 
     frameId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(frameId);
-  }, [isRunning, activeIndex, mode, themeCount, recordPomodoro]);
+  }, [isRunning, activeIndex]);
 
   const resetBlock = () => {
-    if (mode === "break") {
-      setBreakRemaining(600);
-    } else {
-      setRemaining((current) => current.map((value, index) => index === activeIndex ? 3000 : value));
-      setCompleted((current) => current.map((value, index) => index === activeIndex ? false : value));
-    }
+    setElapsed((current) => {
+      const next = current.map((value, index) => index === activeIndex ? 0 : value);
+      try {
+        window.localStorage.setItem(THEME_TIME_KEY, JSON.stringify(next));
+      } catch {
+        // Theme totals still work for the current session if storage is unavailable.
+      }
+      return next;
+    });
+    setActiveElapsed((current) => current.map((value, index) => index === activeIndex ? 0 : value));
+    setStarted((current) => current.map((value, index) => index === activeIndex ? false : value));
     setIsRunning(false);
   };
 
-  const nextBlock = () => {
-    if (mode !== "work") return;
-    setCompleted((current) => current.map((value, index) => index === activeIndex ? true : value));
-    setRemaining((current) => current.map((value, index) => index === activeIndex ? 3000 : value));
-    setActiveIndex((index) => (index + 1) % themeCount);
+  const stopBlock = () => {
+    setActiveElapsed((current) => current.map((value, index) => index === activeIndex ? 0 : value));
+    setStarted((current) => current.map((value, index) => index === activeIndex ? false : value));
     setIsRunning(false);
   };
 
-  const totalPomodoros = history.length;
-  const level = Math.floor(totalPomodoros / 8) + 1;
-  const levelProgress = totalPomodoros % 8;
+  const selectTheme = (index: number) => {
+    setActiveIndex(index);
+    window.localStorage.setItem(THEME_KEY, String(index));
+    setIsRunning(false);
+  };
 
   return (
     <div className="app-shell">
-      <Link className="app-focus-mark focus-mark" href="/" aria-label="Return to Parallel Focus home">
-        <span className="focus-wordmark"><strong>Para<span>ll</span>el</strong> <b>Focus</b></span>
-      </Link>
-      <div className="app-theme-toggle">
-        <ThemeToggle />
-      </div>
-      <aside className="game-hud" aria-label="Focus player status">
-        <div className="game-level">
-          <span>LV</span>
-          <strong>{level}</strong>
-        </div>
-        <div className="game-xp">
-          <div className="game-xp-label">
-            <span>Focus XP</span>
-            <span>{levelProgress} / 8</span>
-          </div>
-          <div className="game-xp-track">
-            <span style={{ width: `${(levelProgress / 8) * 100}%` }} />
-          </div>
-        </div>
-      </aside>
       <div className="main-column">
         <Poster
           word={template.word}
@@ -225,26 +181,31 @@ function AppTimer({ initialTheme }: { initialTheme: number }) {
           quote={template.quote}
           accent={template.accent}
           accentRgb={template.accentRgb}
-          eatenCount={3000 - remaining[activeIndex]}
-          remainingCells={remaining[activeIndex]}
-          breakRemaining={breakRemaining}
-          mode={mode}
+          eatenCount={activeElapsed[activeIndex]}
+          elapsedSeconds={activeElapsed[activeIndex]}
           isRunning={isRunning}
-          completed={completed[activeIndex]}
           activeIndex={activeIndex}
         />
         <ActionBar
           isRunning={isRunning}
-          mode={mode}
-          onToggle={() => setIsRunning((value) => !value)}
+          onToggle={() => {
+            if (!isRunning) {
+              setStarted((current) => current.map((value, index) => index === activeIndex ? true : value));
+            }
+            setIsRunning((value) => !value);
+          }}
           onReset={resetBlock}
-          onNext={nextBlock}
+          onStop={stopBlock}
+          showStop={started[activeIndex]}
           onStats={() => setShowStats(true)}
+          themes={FOCUS_TEMPLATES.map((theme) => theme.word)}
+          activeTheme={activeIndex}
+          onThemeChange={selectTheme}
         />
       </div>
       {showStats && (
         <StatsScreen
-          history={history}
+          elapsedByTheme={elapsed}
           paused={!isRunning}
           windActive={windActive}
           onClose={() => setShowStats(false)}

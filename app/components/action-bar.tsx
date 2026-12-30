@@ -1,24 +1,21 @@
 "use client";
 
-import Link from "next/link";
-
 type ActionBarProps = {
   isRunning: boolean;
-  mode: "work" | "break";
   onToggle: () => void;
   onReset: () => void;
-  onNext: () => void;
+  onStop: () => void;
+  showStop: boolean;
   onStats: () => void;
+  themes: string[];
+  activeTheme: number;
+  onThemeChange: (index: number) => void;
 };
 
-export function ActionBar({ isRunning, mode, onToggle, onReset, onNext, onStats }: ActionBarProps) {
+export function ActionBar({ isRunning, onToggle, onReset, onStop, showStop, onStats, themes, activeTheme, onThemeChange }: ActionBarProps) {
   return (
     <section className="action-bar" aria-label="Timer controls">
       <div className="controls-cluster">
-        <Link className="btn-ghost app-home-link" href="/" aria-label="Return to home screen">
-          <span aria-hidden="true">←</span>
-          <span>Home</span>
-        </Link>
         <button type="button" className="btn-ghost" onClick={onStats} aria-label="Open statistics">
           <span aria-hidden="true">▦</span>
           <span>Stats</span>
@@ -27,10 +24,22 @@ export function ActionBar({ isRunning, mode, onToggle, onReset, onNext, onStats 
           <span aria-hidden="true">↺</span>
           <span>Reset</span>
         </button>
-        {mode === "work" && (
-          <button type="button" className="btn-ghost" onClick={onNext} aria-label="Next theme">
-            <span aria-hidden="true">→</span>
-            <span>Next</span>
+        <select
+          className="theme-select"
+          aria-label="Current engineering theme"
+          value={activeTheme}
+          onChange={(event) => onThemeChange(Number(event.target.value))}
+        >
+          {themes.map((theme, index) => (
+            <option value={index} key={theme}>
+              {theme}
+            </option>
+          ))}
+        </select>
+        {showStop && (
+          <button type="button" className="btn-ghost" onClick={onStop} aria-label="Stop current theme">
+            <span aria-hidden="true">■</span>
+            <span>Stop</span>
           </button>
         )}
         <button type="button" className={`btn-primary ${isRunning ? "paused-state" : ""}`} onClick={onToggle} aria-label={isRunning ? "Pause timer" : "Start timer"}>
